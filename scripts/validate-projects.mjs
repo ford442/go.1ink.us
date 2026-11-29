@@ -4,11 +4,12 @@
  * plus the optional `orbit` payload (src/lib/validateOrbit.ts), which the
  * runtime validator leaves to this script and the lazy Orbital Ops chunk.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from '../src/constants.ts';
 import { orbitValidationError } from '../src/lib/validateOrbit.ts';
+import { projectImagePaths } from './catalog-images.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectsPath = path.join(__dirname, '../src/data/projects.json');
@@ -66,6 +67,11 @@ function validateProjects(projects) {
     ids.add(project.id);
 
     if (!project.title) fail(`Project id ${project.id} is missing title`);
+    for (const imagePath of projectImagePaths(project.image)) {
+      if (!existsSync(path.join(__dirname, '../public', imagePath))) {
+        fail(`Project "${project.title}" is missing image ${imagePath}`);
+      }
+    }
     if (!Array.isArray(project.tags) || project.tags.length === 0) {
       fail(`Project "${project.title}" must have at least one tag`);
     }
