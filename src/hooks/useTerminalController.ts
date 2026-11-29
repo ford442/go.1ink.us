@@ -8,6 +8,7 @@ import {
 } from '../lib/terminalParser';
 import type { CommandContext, TerminalResult } from '../lib/commandTypes';
 import type { PreventDefaultEvent, TerminalHistoryEntry } from '../app/context/contextTypes';
+import { animateTerminalClose } from '../lib/terminalClose';
 
 export type UseTerminalControllerParams = Omit<
   CommandContext,
@@ -244,11 +245,7 @@ export default function useTerminalController({
     }
 
     if (result.closeTerminal) {
-      setIsTerminalClosing(true);
-      setTimeout(() => {
-        setIsTerminalOpen(false);
-        setIsTerminalClosing(false);
-      }, 300);
+      animateTerminalClose(setIsTerminalClosing, setIsTerminalOpen);
       setTerminalInput('');
       return;
     }

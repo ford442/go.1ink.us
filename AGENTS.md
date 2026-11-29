@@ -143,7 +143,7 @@ Production build enforces an **initial JS gzip budget of 130 KB** (entry + modul
 | Chunk | Loads when |
 |-------|------------|
 | `SystemMap` + `vendor-force-graph` | Map view opened |
-| `SystemConstellation` | Constellation view opened |
+| `SystemConstellation` | Constellation view opened (`SystemConstellationWebGL` is the WebGL orchestrator; its scene pieces — `StarNode`, `CameraRig` fly-to, links, canvas, fallback banner — live in `components/constellation/` and are shared with the WebGPU globe) |
 | `SystemConstellationGpu` + `vendor-webgpu` | WebGPU constellation selected on a capable adapter (not precached) |
 | `HoloTerminal` | Holo terminal opened |
 | `ProjectQuickView` | A project quick view opened |
@@ -436,7 +436,7 @@ eventually cost.
 |---|---|
 | `useProjectBrowser` | Filtering, sorting, search-matching, and pagination math over the project list |
 | `useTerminalController` | Parses and executes terminal commands (`filter`, `sort`, `view`, `theme`, `sound`, `crt`, `matrix`, `lockdown`, `open`, `fav`, `stats`, `clear`, `exit`, …), owns terminal history/input state |
-| `useGlobalShortcuts` | Keyboard shortcuts: `/` and `Cmd/Ctrl+K` for search/Omni Palette, Escape to close whatever's open, arrow-key card navigation, the Konami code for God Mode, hold-`Alt` for Data Mode |
+| `useGlobalShortcuts` | Keyboard shortcuts: `/` and `Cmd/Ctrl+K` for search/Omni Palette, Escape to close whatever's open, arrow-key card navigation, the Konami code for God Mode, hold-`Alt` for Data Mode. The hook only owns the listeners; bindings are a `{ match, run }` table in `hooks/shortcuts/keymap.ts`, the Escape stack is `ESCAPE_LAYERS` (topmost first) in `hooks/shortcuts/escapeStack.ts` — a new overlay adds a row there, not another `if` |
 | `useBackgroundEffects` | Owns the refs + rAF loop for the parallax starfield, grid spotlight, and cursor-trail canvas |
 | `useBootSequence` | Boot log/scan-progress state machine, activity log, tactical click-ripple effects — the boot *screen* is bypassed by default (see below) but this hook still owns the activity log used elsewhere |
 | `useVoiceCommand` | Web Speech API wrapper for voice-driven theme/search/layout/lockdown commands |

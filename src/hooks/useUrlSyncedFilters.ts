@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { DISPLAY_MODES as VALID_VIEWS } from '../lib/displayModes';
 import type { DisplayMode, SortOption } from '../types';
 
-const VALID_VIEWS: DisplayMode[] = ['dense', 'grid', 'matrix', 'list', 'map', 'constellation'];
 const VALID_SORTS: SortOption[] = ['Featured', 'Newest', 'A-Z', 'Random', 'Most Complex'];
 
 function isDisplayMode(value: string | null): value is DisplayMode {

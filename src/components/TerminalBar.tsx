@@ -1,5 +1,6 @@
 import soundSystem from '../lib/SoundSystem';
 import { useTerminalContext } from '../app/context/TerminalContext';
+import { animateTerminalClose } from '../lib/terminalClose';
 
 export default function TerminalBar() {
   const { isTerminalOpen, isTerminalClosing, setIsTerminalClosing, setIsTerminalOpen, terminalHistory, terminalEndRef, handleTerminalSubmit, terminalInputRef, terminalInput, setTerminalInput, handleTerminalKeyDown, terminalSuggestion } = useTerminalContext();
@@ -21,11 +22,7 @@ export default function TerminalBar() {
           </div>
           <button
             onClick={() => {
-              setIsTerminalClosing(true);
-              setTimeout(() => {
-                setIsTerminalOpen(false);
-                setIsTerminalClosing(false);
-              }, 300);
+              animateTerminalClose(setIsTerminalClosing, setIsTerminalOpen);
             }}
             className="text-gray-500 hover:text-white transition-colors p-1"
             aria-label="Close terminal"

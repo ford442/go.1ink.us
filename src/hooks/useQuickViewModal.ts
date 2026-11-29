@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { flushSync } from 'react-dom';
+import { withViewTransition } from '../lib/viewTransition';
 import soundSystem from '../lib/SoundSystem';
 import type { Project } from '../types';
 import type { ToastType } from './useToasts';
@@ -40,13 +40,7 @@ export default function useQuickViewModal({
     setModalImageLoaded(false);
 
     const openModal = () => {
-      if (document.startViewTransition) {
-        document.startViewTransition(() => {
-          flushSync(() => setSelectedProject(project));
-        });
-      } else {
-        setSelectedProject(project);
-      }
+      withViewTransition(() => setSelectedProject(project));
     };
 
     if (!warpTransition) {
@@ -58,29 +52,16 @@ export default function useQuickViewModal({
     soundSystem.playWarp();
 
     setTimeout(() => {
-      if (document.startViewTransition) {
-        document.startViewTransition(() => {
-          flushSync(() => {
-            setSelectedProject(project);
-            setIsWarping(false); // Reset warp after view transition completes
-          });
-        });
-      } else {
+      withViewTransition(() => {
         setSelectedProject(project);
-        setIsWarping(false);
-      }
+        setIsWarping(false); // Reset warp after view transition completes
+      });
     }, 600); // Duration to let the warp effect play before opening modal
   }, [isLockdown, addToast, addActivityLog, setIsWarping, warpTransition]);
 
   const closeProjectModal = useCallback(() => {
     if (warpTransition) soundSystem.playExitWarp();
-    if (document.startViewTransition) {
-      document.startViewTransition(() => {
-        flushSync(() => setSelectedProject(null));
-      });
-    } else {
-      setSelectedProject(null);
-    }
+    withViewTransition(() => setSelectedProject(null));
   }, [warpTransition]);
 
   useEffect(() => {
