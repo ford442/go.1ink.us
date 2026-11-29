@@ -12,6 +12,16 @@ test('home page renders project cards', async ({ page }) => {
   await expect(page.locator('#project-grid [id^="project-card-"]')).not.toHaveCount(0);
 });
 
+test('home page serves its viewport and branded icon', async ({ page, request }) => {
+  await page.goto('/');
+  await expect(page.locator('meta[name="viewport"]')).toHaveCount(1);
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveAttribute('href', '/pwa/icon-192.png');
+  const response = await request.get('/pwa/icon-192.png');
+  expect(response.ok()).toBeTruthy();
+  expect(response.headers()['content-type']).toContain('image/png');
+});
+
 test('search filters the project list', async ({ page }) => {
   await page.goto('/');
   const search = page.getByPlaceholder('Search projects, tags, tech...');
