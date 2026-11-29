@@ -542,5 +542,30 @@
       13
     ],
     "changelog": "2026-09-07 · Added to catalog — libopenmpt WASM tracker playback with WebGPU visualizer."
+  },
+  {
+    "id": 18,
+    "title": "Pachinball",
+    "description": "A 3D pachinko and pinball game with physics-driven gameplay.",
+    "url": "https://go.1ink.us/pachinball/",
+    "image": null,
+    "icon": "🎱",
+    "tags": [
+      "Game",
+      "Interactive"
+    ],
+    "tech": [
+      "Babylon.js",
+      "TypeScript",
+      "WebAssembly"
+    ],
+    "featured": false,
+    "year": 2025,
+    "status": "live",
+    "repo": "https://github.com/ford442/pachinball",
+    "embedUrl": null,
+    "accent": null,
+    "relatedIds": [],
+    "changelog": null
   }
 ]
