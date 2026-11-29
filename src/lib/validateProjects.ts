@@ -1,4 +1,4 @@
-import { ALL_TAGS } from '../constants';
+import { ALL_TAGS, CATEGORIES } from '../constants';
 import { assertEmbeddableProjectUrl } from './projectEmbed';
 import type { ConnectivityHealth, Project, ProjectStatus } from '../types';
 
@@ -30,6 +30,8 @@ export function validateProjects(projects: Project[]): void {
     ids.add(project.id);
 
     assert(typeof project.title === 'string' && project.title.length > 0, `Project id ${project.id} is missing title`);
+    assert(typeof project.category === 'string' && Object.hasOwn(CATEGORIES, project.category),
+      `Project "${project.title}" (id ${project.id}) must declare a category: one of ${Object.keys(CATEGORIES).join(', ')}`);
     assert(Array.isArray(project.tags) && project.tags.length > 0, `Project "${project.title}" must have at least one tag`);
 
     for (const tag of project.tags) {

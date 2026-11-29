@@ -2,17 +2,21 @@ import type { Category, EnhancedProject } from '../types';
 
 export const CATEGORY_COLORS: Record<Category, string> = {
   Games: '#f97316',
-  'Audio/Visual': '#a855f7',
+  'Music & Audio': '#a855f7',
+  'Visual/Shaders': '#ec4899',
   Tools: '#3b82f6',
-  Experiments: '#10b981',
+  'Maps/Exploration': '#10b981',
+  External: '#94a3b8',
 };
 
 /** Fixed 3D anchors — one cluster per primary category. */
 const CATEGORY_ANCHORS: Record<Category, [number, number, number]> = {
   Games: [20, 4, 0],
-  'Audio/Visual': [-20, 4, 0],
+  'Music & Audio': [-20, 4, 0],
+  'Visual/Shaders': [-10, 12, -16],
   Tools: [0, -12, 18],
-  Experiments: [0, 12, -18],
+  'Maps/Exploration': [10, 12, -16],
+  External: [0, -14, -18],
 };
 
 const GOLDEN_ANGLE = 2.399963229728653;
@@ -32,9 +36,10 @@ export interface ConstellationLink {
 }
 
 function primaryCategory(project: EnhancedProject): Category {
+  if (project.category) return project.category;
   const cats = project.categorySet ? [...project.categorySet] : [];
   if (cats.length > 0) return cats[0]!;
-  return 'Experiments';
+  return 'External';
 }
 
 function clusterPosition(

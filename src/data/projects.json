@@ -2,14 +2,15 @@
   {
     "id": 1,
     "title": "Cave Crystals",
-    "description": "An immersive web-based exploration game.",
+    "description": "Shader-lit adventure through glowing crystal caverns.",
+    "category": "Games",
     "url": "https://go.1ink.us/cave-crystals/index.html",
     "image": "/crystalcave.png",
     "icon": "💎",
     "tags": [
       "Game",
-      "Web",
-      "Adventure"
+      "Adventure",
+      "Exploration"
     ],
     "tech": [
       "HTML5 Canvas",
@@ -33,6 +34,7 @@
     "id": 2,
     "title": "Hyphon",
     "description": "A professional web-based Digital Audio Workstation (DAW).",
+    "category": "Music & Audio",
     "url": "https://go.1ink.us/hyphon",
     "image": "/hyphon.png",
     "icon": "🎹",
@@ -74,6 +76,7 @@
     "id": 3,
     "title": "Pixelocity",
     "description": "Real-time image, video, and webcam shader booth.",
+    "category": "Visual/Shaders",
     "url": "https://go.1ink.us/pixelocity/index.html",
     "image": "/pixel.png",
     "icon": "🌈",
@@ -104,14 +107,15 @@
   {
     "id": 4,
     "title": "Lite Brite",
-    "description": "A playful interactive light toy in web form.",
+    "description": "Click glowing pegs onto a dark grid to draw in light.",
+    "category": "Games",
     "url": "https://go.1ink.us/litebrite/index.html",
     "image": "/litebrite.png",
     "icon": "✨",
     "tags": [
-      "Interactive",
+      "Toy",
       "Art",
-      "Toy"
+      "Interactive"
     ],
     "tech": [
       "HTML5",
@@ -134,7 +138,8 @@
   {
     "id": 5,
     "title": "Brain Viz",
-    "description": "Visualizations for brain data and networks.",
+    "description": "3D and graph views of brain regions and connectivity.",
+    "category": "Visual/Shaders",
     "url": "https://go.1ink.us/brain-viz",
     "image": "/brain-viz.png",
     "icon": "🧠",
@@ -164,7 +169,8 @@
   {
     "id": 6,
     "title": "Rain Chime",
-    "description": "Ambient rain chime soundscapes and visuals.",
+    "description": "Raindrops trigger generative chimes over a calm canvas scene.",
+    "category": "Music & Audio",
     "url": "https://go.1ink.us/rain-chime",
     "image": "/rain-chime.png",
     "icon": "🔔",
@@ -193,7 +199,8 @@
   {
     "id": 7,
     "title": "Weather Clock",
-    "description": "A clock that visualizes current weather.",
+    "description": "A clock face that restyles itself to the live weather.",
+    "category": "Tools",
     "url": "https://go.1ink.us/weather-clock",
     "image": "/weather-clock.png",
     "icon": "⏰",
@@ -223,7 +230,8 @@
   {
     "id": 8,
     "title": "Streetview",
-    "description": "A 360° street-level exploration tool.",
+    "description": "Wander real places in 360° street-level panoramas.",
+    "category": "Maps/Exploration",
     "url": "https://go.1ink.us/streetview",
     "image": "/streetview.png",
     "icon": "🗺️",
@@ -263,7 +271,8 @@
   {
     "id": 9,
     "title": "Candy World",
-    "description": "A sugary, colorful game world.",
+    "description": "A Phaser platformer across sugar-coated candy levels.",
+    "category": "Games",
     "url": "https://go.1ink.us/candy-world/v0.9/index.html",
     "image": "/candy-world.png",
     "icon": "🍬",
@@ -293,7 +302,8 @@
   {
     "id": 10,
     "title": "UI Components",
-    "description": "Reusable UI component library and demos.",
+    "description": "Live demos of reusable React + Tailwind components.",
+    "category": "Tools",
     "url": "https://go.1ink.us/ui/index.html",
     "image": "/ui.png",
     "icon": "🧩",
@@ -323,7 +333,8 @@
   {
     "id": 11,
     "title": "Fluid Experiment",
-    "description": "Interactive fluid dynamics and GLSL experiments.",
+    "description": "GPU fluid sim — drag to push dye through a swirling flow.",
+    "category": "Visual/Shaders",
     "url": "https://go.1ink.us/fluid-experiment",
     "image": "/fluid-1.png",
     "icon": "💧",
@@ -353,7 +364,8 @@
   {
     "id": 12,
     "title": "Fluid Experiment 2",
-    "description": "A second variation of the fluid experiment.",
+    "description": "Reworked fluid solver exploring new shading and dye looks.",
+    "category": "Visual/Shaders",
     "url": "https://go.1ink.us/fluid-experiment-2",
     "image": "/fluid-2.png",
     "icon": "🌊",
@@ -384,6 +396,7 @@
     "id": 13,
     "title": "Project M",
     "description": "Our custom WebAssembly compilation of the projectM music visualizer — the open-source MilkDrop engine built to WASM so its preset library renders live in the browser.",
+    "category": "Visual/Shaders",
     "url": "https://projectm.1ink.us",
     "image": "/projectm.png",
     "icon": "🎯",
@@ -416,13 +429,15 @@
   {
     "id": 14,
     "title": "Tetris",
-    "description": "Classic Tetris playable in the browser.",
+    "description": "Falling-block puzzler: rotate, slide and clear lines.",
+    "category": "Games",
     "url": "https://go.1ink.us/tetris/index.html",
     "image": "/tetris.png",
     "icon": "🎮",
     "tags": [
       "Game",
-      "Tetris"
+      "Puzzle",
+      "Arcade"
     ],
     "tech": [
       "Vanilla JS",
@@ -444,7 +459,8 @@
   {
     "id": 15,
     "title": "noahcohn.com",
-    "description": "Personal site of Noah Cohn.",
+    "description": "Noah Cohn's personal homepage, hosted off-hub.",
+    "category": "External",
     "url": "https://www.noahcohn.com",
     "image": "/noahcohn.png",
     "icon": "🌐",
@@ -474,6 +490,7 @@
     "id": 16,
     "title": "Chromashift",
     "description": "A crop circle viewing app with layered color separation and analysis tools.",
+    "category": "Visual/Shaders",
     "url": "https://go.1ink.us/chromashift/index.html",
     "image": "/chromashift.png",
     "icon": "🛸",
@@ -516,6 +533,7 @@
     "id": 17,
     "title": "XM Player",
     "description": "Browser-based tracker module player — XM, MOD, S3M and IT files decoded by libopenmpt compiled to WebAssembly, with live WebGPU visualizations.",
+    "category": "Music & Audio",
     "url": "https://go.1ink.us/xm-player/",
     "image": null,
     "icon": "🎼",

@@ -65,8 +65,8 @@ export interface PerformanceFlags {
   constellation3d: boolean;
 }
 
-/** Top-level grouping a project's tags roll up into (see constants.ts CATEGORIES). */
-export type Category = 'Games' | 'Audio/Visual' | 'Tools' | 'Experiments';
+/** A project's explicit top-level grouping (`category` in projects.json; see constants.ts CATEGORIES). */
+export type Category = 'Games' | 'Music & Audio' | 'Visual/Shaders' | 'Tools' | 'Maps/Exploration' | 'External';
 
 /**
  * A value the project browser can filter by: a Category, a specific tag
@@ -78,6 +78,8 @@ export interface Project {
   id: number;
   title: string;
   description: string;
+  /** Explicit category — one per project; never inferred from tags. */
+  category: Category;
   url: string;
   /** Path under `public/images/projects`, or null to fall back to the `icon` emoji. */
   image: string | null;

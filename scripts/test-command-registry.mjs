@@ -41,7 +41,7 @@ describe('commandRegistry integration', () => {
   });
   it('help returns command-specific usage', () => assert.match(run('help filter').result.text, /filter <category/));
   it('filter resolves category names case-insensitively', () => assert.deepEqual(run('filter games').ctx.calls, [['filter', 'Games']]));
-  it('filter resolves punctuated category names case-insensitively', () => assert.deepEqual(run('filter audio/visual').ctx.calls, [['filter', 'Audio/Visual']]));
+  it('filter resolves punctuated category names case-insensitively', () => assert.deepEqual(run('filter visual/shaders').ctx.calls, [['filter', 'Visual/Shaders']]));
   it('filter rejects unknown targets without mutation', () => {
     const { ctx, result } = run('filter nope');
     assert.equal(result.type, 'error');
