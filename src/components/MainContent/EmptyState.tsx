@@ -1,13 +1,5 @@
-import { flushSync } from 'react-dom';
+import { withViewTransition } from '../../lib/viewTransition';
 import type { Dispatch, SetStateAction } from 'react';
-
-function withViewTransition(fn: () => void) {
-  if (document.startViewTransition) {
-    document.startViewTransition(() => flushSync(fn));
-  } else {
-    fn();
-  }
-}
 
 interface EmptyStateProps {
   searchQuery: string;

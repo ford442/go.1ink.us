@@ -14,7 +14,8 @@ import { projectsToTracks } from '../lib/orbitalOps';
 import soundSystem from '../lib/SoundSystem';
 import type { EnhancedProject } from '../types';
 import useOrbitalClock from './OrbitalOps/useOrbitalClock';
-import { CameraRig, StarNode } from './SystemConstellationWebGL';
+import CameraRig from './constellation/CameraRig';
+import StarNode from './constellation/StarNode';
 import ConstellationOrbitalOverlay from './OrbitalOps/ConstellationOrbitalOverlay';
 
 function Globe({ projects, onSelectProject }: { projects: EnhancedProject[]; onSelectProject: (project: EnhancedProject) => void }) {

@@ -1,8 +1,9 @@
 import type { DisplayMode, SortOption } from '../../types';
 import type { CommandContext, CommandDefinition } from '../commandTypes';
+import { DISPLAY_MODES } from '../displayModes';
 import { missingArg } from './shared';
 
-export const VIEWS: DisplayMode[] = ['dense', 'grid', 'matrix', 'list', 'map', 'constellation'];
+export const VIEWS = DISPLAY_MODES;
 export const SORT_MAP: Record<string, SortOption> = {
   featured: 'Featured',
   newest: 'Newest',

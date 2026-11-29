@@ -155,7 +155,6 @@ function App() {
     handleDisplayModeChange,
     handleProjectSelect: quickView.handleProjectSelect,
     isDataMode: boot.isDataMode,
-    isGodMode,
     isOmniOpen,
     isCheatsheetOpen,
     isMissionControlOpen,

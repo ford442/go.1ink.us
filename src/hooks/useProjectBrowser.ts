@@ -1,5 +1,5 @@
 import { useMemo, useCallback, type Dispatch, type SetStateAction } from 'react';
-import { flushSync } from 'react-dom';
+import { withViewTransition } from '../lib/viewTransition';
 import projectData from '../data/projectData';
 import { trackFilterUse } from '../lib/trackEvent';
 import {
@@ -86,13 +86,7 @@ export default function useProjectBrowser({
       setCurrentPage(1);
     };
 
-    if (document.startViewTransition) {
-      document.startViewTransition(() => {
-        flushSync(updateState);
-      });
-    } else {
-      updateState();
-    }
+    withViewTransition(updateState);
   }, [activeFilters, addActivityLog, setActiveFilters, setCurrentPage]);
 
   const handleTagClick = useCallback((tag: string) => {
@@ -123,13 +117,7 @@ export default function useProjectBrowser({
   const handlePageChange = useCallback((newPage: number) => {
     if (newPage < 1 || newPage > totalPages) return;
 
-    if (document.startViewTransition) {
-      document.startViewTransition(() => {
-        flushSync(() => setCurrentPage(newPage));
-      });
-    } else {
-      setCurrentPage(newPage);
-    }
+    withViewTransition(() => setCurrentPage(newPage));
 
     // Smooth scroll to top of grid area
     const gridElement = document.getElementById('project-grid');
