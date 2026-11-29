@@ -54,7 +54,7 @@
   animation: pulse-glow-orange 2s infinite ease-in-out;
 }
 
-/* Fuchsia (Audio/Visual) */
+/* Fuchsia (Music & Audio) */
 @keyframes pulse-glow-fuchsia {
   0%, 100% {
     box-shadow: 0 0 10px rgba(217, 70, 239, 0.4);
@@ -86,7 +86,7 @@
   animation: pulse-glow-blue 2s infinite ease-in-out;
 }
 
-/* Emerald (Experiments) */
+/* Emerald (Maps/Exploration) */
 @keyframes pulse-glow-emerald {
   0%, 100% {
     box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);

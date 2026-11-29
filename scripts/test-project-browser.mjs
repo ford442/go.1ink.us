@@ -37,19 +37,23 @@ describe('project enhancement and metadata', () => {
     assert.equal('tagSet' in fixtures[0], false);
   });
   it('adds every category implied by tags', () => {
-    assert.deepEqual([...enhanced[0].categorySet].sort(), ['Experiments', 'Games']);
+    assert.deepEqual([...enhanced[0].categorySet].sort(), ['External', 'Games']);
+  });
+  it('uses the explicit category field instead of tag-derived categories', () => {
+    const [value] = enhanceProjects([project({ id: 8, title: 'Explicit', category: 'Tools', tags: ['Game', 'Web'] })]);
+    assert.deepEqual([...value.categorySet], ['Tools']);
   });
   it('ignores unknown tags when deriving categories', () => {
     const [value] = enhanceProjects([project({ id: 9, title: 'Unknown', tags: ['Unmapped'] })]);
     assert.equal(value.categorySet.size, 0);
   });
   it('derives active categories from category and tag filters', () => {
-    assert.deepEqual(deriveActiveCategories(['Games', 'Audio', 'Web']), ['Games', 'Audio/Visual', 'Experiments']);
+    assert.deepEqual(deriveActiveCategories(['Games', 'Audio', 'Web']), ['Games', 'Music & Audio', 'External']);
   });
   it('counts tags and each category once per project', () => {
     const counts = computeCounts(enhanced);
     assert.equal(counts.tagCounts.Web, 2);
-    assert.equal(counts.categoryCounts.Experiments, 3);
+    assert.equal(counts.categoryCounts.External, 2);
     assert.equal(counts.categoryCounts.Tools, 1);
   });
   it('returns top tag suggestions with a configurable limit', () => {
@@ -82,11 +86,11 @@ describe('matchSearchQuery', () => {
 describe('applyFilters', () => {
   it('returns the original array when no filters are active', () => assert.equal(applyFilters(enhanced, [], []), enhanced));
   it('matches a specific tag', () => assert.deepEqual(ids(applyFilters(enhanced, ['Web'], [])), [1, 3]));
-  it('matches any tag in a category', () => assert.deepEqual(ids(applyFilters(enhanced, ['Audio/Visual'], [])), [2, 4]));
-  it('intersects category and tag filters', () => assert.deepEqual(ids(applyFilters(enhanced, ['Experiments', 'Data'], [])), [3]));
+  it('matches any tag in a category', () => assert.deepEqual(ids(applyFilters(enhanced, ['Music & Audio'], [])), [2]));
+  it('intersects category and tag filters', () => assert.deepEqual(ids(applyFilters(enhanced, ['External', 'Data'], [])), [3]));
   it('intersects multiple tag filters', () => assert.deepEqual(ids(applyFilters(enhanced, ['Utility', 'Web'], [])), [3]));
   it('applies the Favorites pseudo-filter', () => assert.deepEqual(ids(applyFilters(enhanced, ['Favorites'], [4, 2])), [2, 4]));
-  it('intersects Favorites with regular filters', () => assert.deepEqual(ids(applyFilters(enhanced, ['Favorites', 'Audio/Visual'], [1, 4])), [4]));
+  it('intersects Favorites with regular filters', () => assert.deepEqual(ids(applyFilters(enhanced, ['Favorites', 'Visual/Shaders'], [1, 4])), [4]));
   it('treats All as no regular filter', () => assert.equal(applyFilters(enhanced, ['All'], []), enhanced));
 });
 

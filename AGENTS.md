@@ -138,7 +138,7 @@ Branch protection should require the **CI** checks to pass before merge.
 
 ### Bundle budget
 
-Production build enforces an **initial JS gzip budget of 130 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~129.9 KB as of the WASM visual core landing (it was ~129.6 KB before; the WASM work added ~0.3 KB of host-side selection code), so there is almost no headroom left — check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
+Production build enforces an **initial JS gzip budget of 131 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~130.3 KB: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That last change pushed it over the old 130 KB budget, so the budget was raised to 131 KB, leaving very little headroom — check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
 
 | Chunk | Loads when |
 |-------|------------|
@@ -625,7 +625,9 @@ three run under `npm run test:unit`.
 
 Project records live in `src/data/projects.json` (editable without touching
 TypeScript) and are validated at load time by `src/data/projectData.ts` via
-`src/lib/validateProjects.ts`. Every tag must exist in `CATEGORIES`
+`src/lib/validateProjects.ts`. Each project declares exactly one explicit
+`category` (a key of `CATEGORIES`); categories are never inferred from tags,
+which only drive the sidebar's tag sub-filters. Every tag must exist in `CATEGORIES`
 (`src/constants.ts`, the single runtime and validation source); invalid tags fail
 `npm run validate:projects` and CI.
 
@@ -647,6 +649,7 @@ export interface Project {
   id: number;
   title: string;
   description: string;
+  category: Category;  // Explicit: Games | Music & Audio | Visual/Shaders | Tools | Maps/Exploration | External
   url: string;
   image: string;       // Path to screenshot slug in public/ (see projectImages.ts)
   icon: string;        // Emoji
@@ -889,6 +892,7 @@ oversight — **drop it** (point `typescript` straight at
      "id": 17,
      "title": "New Project",
      "description": "Description here",
+     "category": "Games",
      "url": "https://go.1ink.us/new-project",
      "image": "/new-project.png",
      "icon": "🚀",

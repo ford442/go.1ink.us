@@ -1,25 +1,34 @@
 import type { Category, CategoryButtonStyle } from './types';
 
-// Define high-level categories to organize the clutter of tags
+// High-level categories. Every project declares exactly one via its explicit
+// `category` field in projects.json; the tag lists here only group tags for
+// the sidebar's sub-filters and validation — they no longer decide a
+// project's category (that made a catch-all bucket out of generic tags).
 export const CATEGORIES: Record<Category, string[]> = {
-  'Games': ['Game', 'Fun', 'Candy', 'Tetris', 'Toy', 'Adventure'],
-  'Audio/Visual': ['Audio', 'DAW', 'Music', 'Sound', 'Ambient', 'Relaxation', 'Graphics', 'Shaders', 'Video', 'Art', 'Visualization', 'Fluid'],
-  'Tools': ['Utility', 'Weather', 'Clock', 'Maps', '360', 'Exploration', 'UI', 'Components', 'Design', 'Data', 'Science'],
-  'Experiments': ['Web', 'Interactive', 'Experiment', 'External', 'Project', 'Portfolio']
+  'Games': ['Game', 'Fun', 'Candy', 'Puzzle', 'Arcade', 'Toy', 'Adventure', 'Interactive'],
+  'Music & Audio': ['Audio', 'DAW', 'Music', 'Sound', 'Ambient', 'Relaxation'],
+  'Visual/Shaders': ['Graphics', 'Shaders', 'Video', 'Art', 'Visualization', 'Fluid', 'Experiment'],
+  'Tools': ['Utility', 'Weather', 'Clock', 'UI', 'Components', 'Design', 'Data', 'Science'],
+  'Maps/Exploration': ['Maps', '360', 'Exploration'],
+  'External': ['External', 'Portfolio', 'Web', 'Project']
 };
 
 export const CATEGORY_ICONS: Record<Category, string> = {
   'Games': '🎮',
-  'Audio/Visual': '🎧',
+  'Music & Audio': '🎧',
+  'Visual/Shaders': '🌈',
   'Tools': '🛠️',
-  'Experiments': '🧪'
+  'Maps/Exploration': '🗺️',
+  'External': '🔗'
 };
 
 export const CATEGORY_THEMES: Record<Category | 'default', string[]> = {
   'Games': ['bg-orange-600/30', 'bg-red-600/30', 'bg-amber-600/20', 'bg-yellow-600/20'],
-  'Audio/Visual': ['bg-fuchsia-600/30', 'bg-violet-600/30', 'bg-purple-600/20', 'bg-pink-600/20'],
+  'Music & Audio': ['bg-fuchsia-600/30', 'bg-violet-600/30', 'bg-purple-600/20', 'bg-pink-600/20'],
+  'Visual/Shaders': ['bg-pink-600/30', 'bg-rose-600/30', 'bg-violet-600/20', 'bg-fuchsia-600/20'],
   'Tools': ['bg-blue-600/30', 'bg-sky-600/30', 'bg-accent-600/20', 'bg-slate-600/20'],
-  'Experiments': ['bg-emerald-600/30', 'bg-lime-600/30', 'bg-green-600/20', 'bg-teal-600/20'],
+  'Maps/Exploration': ['bg-emerald-600/30', 'bg-lime-600/30', 'bg-green-600/20', 'bg-teal-600/20'],
+  'External': ['bg-slate-600/30', 'bg-zinc-600/30', 'bg-gray-600/20', 'bg-stone-600/20'],
   'default': ['bg-blue-600/30', 'bg-purple-600/30', 'bg-pink-600/20', 'bg-accent-600/20']
 };
 
@@ -41,34 +50,24 @@ export const CATEGORY_SETS: Record<Category, Set<string>> = {} as Record<Categor
   CATEGORY_SETS[category] = new Set(tags);
 });
 
-// Styles for active category and tag buttons
+// Styles for active category and tag buttons. Every category shares the
+// accent style (one object, so the class strings ship once).
+const ACCENT_BUTTON_STYLE: CategoryButtonStyle = {
+  activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
+  tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
+};
+
 export const CATEGORY_BUTTON_STYLES: Record<Category | 'All' | 'Favorites' | 'default', CategoryButtonStyle> = {
-  'Games': {
-    activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
-    tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
-  },
-  'Audio/Visual': {
-    activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
-    tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
-  },
-  'Tools': {
-    activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
-    tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
-  },
-  'Experiments': {
-    activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
-    tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
-  },
-  'All': {
-    activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
-    tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
-  },
+  'Games': ACCENT_BUTTON_STYLE,
+  'Music & Audio': ACCENT_BUTTON_STYLE,
+  'Visual/Shaders': ACCENT_BUTTON_STYLE,
+  'Tools': ACCENT_BUTTON_STYLE,
+  'Maps/Exploration': ACCENT_BUTTON_STYLE,
+  'External': ACCENT_BUTTON_STYLE,
+  'All': ACCENT_BUTTON_STYLE,
   'Favorites': {
     activeClass: 'bg-pink-500/80 text-white border-pink-400 shadow-[0_0_15px_rgba(236,72,153,0.5)] scale-105 animate-pulse-glow',
     tagClass: 'bg-pink-500/20 text-pink-200 border-pink-500/50 shadow-[0_0_10px_rgba(236,72,153,0.3)] animate-pulse-glow'
   },
-  'default': {
-    activeClass: 'bg-accent-500/80 text-white border-accent-400 shadow-[0_0_15px_rgba(var(--rgb-accent-400),0.5)] scale-105 animate-pulse-glow',
-    tagClass: 'bg-accent-500/20 text-accent-200 border-accent-500/50 shadow-[0_0_10px_rgba(var(--rgb-accent-400),0.3)] animate-pulse-glow'
-  }
+  'default': ACCENT_BUTTON_STYLE
 };

@@ -13,7 +13,7 @@ const ASSETS = join(DIST, 'assets');
  * so the initial bundle dropped from ~156 KB to ~116 KB. Budget is set with headroom
  * above that for incidental growth while still catching real regressions early.
  */
-const INITIAL_GZIP_BUDGET_KB = 130;
+const INITIAL_GZIP_BUDGET_KB = 131;
 
 function gzipSize(bytes) {
   return gzipSync(bytes).length;

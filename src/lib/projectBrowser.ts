@@ -25,8 +25,11 @@ export interface SortProjectsOptions {
 export function enhanceProjects(projects: Project[]): EnhancedProject[] {
   return projects.map((project) => {
     const tagSet = new Set(project.tags ?? []);
+    // The explicit `category` field is authoritative. Tag-derived categories
+    // are only a fallback for records that predate it (e.g. test fixtures).
     const categorySet = new Set<Category>();
-    for (const tag of tagSet) {
+    if (project.category && project.category in CATEGORIES) categorySet.add(project.category);
+    else for (const tag of tagSet) {
       for (const category of TAG_TO_CATEGORIES[tag] ?? []) categorySet.add(category);
     }
     return { ...project, tagSet, categorySet };
