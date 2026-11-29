@@ -87,14 +87,24 @@ image, icon, tags, tech). Tags must map to a category in
 
 ## Deployment
 
+CI deploys the tested build to production after all checks pass on a push to
+`main`. Configure the repository Actions secret `DEPLOY_TOKEN` with the deploy
+service's token. Pull requests never deploy; a missing token or failed upload
+fails CI. Main runs are serialized and superseded commits are skipped before
+deployment. A failed CI run must be fixed and rerun before it can deploy.
+
+For a manual deployment:
+
 ```bash
 npm run build
 python scripts/deploy.py
 ```
 
 `scripts/deploy.py` uploads `dist/` to `storage.noahcohn.com`, which
-extracts it and pushes the files to the production server. No SFTP
-credentials are stored in this repo.
+extracts it and pushes the files to the production server. Set `DEPLOY_TOKEN`
+in the environment if the deploy service requires it. Each deployment uploads
+the complete build rather than relying on file sizes to detect changes. No
+SFTP credentials are stored in this repo.
 
 ## Privacy & analytics
 
