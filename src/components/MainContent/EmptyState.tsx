@@ -1,5 +1,8 @@
+import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import { withViewTransition } from '../../lib/viewTransition';
-import type { Dispatch, SetStateAction } from 'react';
+import projectData from '../../data/projectData';
+import { scoreCatalog } from '../../lib/search';
+import { suggestForQuery } from '../../lib/searchSuggest';
 
 interface EmptyStateProps {
   searchQuery: string;
@@ -22,6 +25,14 @@ export default function EmptyState({
 }: EmptyStateProps) {
   const clearSearch = () => withViewTransition(() => { setSearchQuery(''); setCurrentPage(1); });
   const clearTags = () => withViewTransition(() => { setActiveFilters([]); setCurrentPage(1); });
+  const trimmedQuery = searchQuery.trim();
+  // Suggestions are computed against the whole catalog, ignoring tag filters.
+  const suggestions = useMemo(() => suggestForQuery(trimmedQuery, projectData), [trimmedQuery]);
+  const hiddenByFilters = useMemo(
+    () => (trimmedQuery && activeFilters.length > 0 ? scoreCatalog(trimmedQuery, projectData).length : 0),
+    [trimmedQuery, activeFilters.length],
+  );
+  const searchFor = (query: string) => withViewTransition(() => { setSearchQuery(query); setCurrentPage(1); });
   const resetAll = () => withViewTransition(() => { setActiveFilters([]); setSearchQuery(''); setCurrentPage(1); });
 
   return (
@@ -114,6 +125,43 @@ export default function EmptyState({
             )}
 
             <p className="mb-2"><span className="text-white/50">{`> STATUS:`}</span> <span className="text-red-400">NO_RESULTS_FOUND</span></p>
+            <div role="status" className="mb-4 space-y-2">
+              {hiddenByFilters > 0 && (
+                <p className="text-accent-200">
+                  {`> ${hiddenByFilters} project${hiddenByFilters === 1 ? '' : 's'} match "${trimmedQuery}" but ${hiddenByFilters === 1 ? 'is' : 'are'} hidden by the active tag filters.`}{' '}
+                  <button type="button" onClick={clearTags} className="underline underline-offset-2 hover:text-white">Clear filters</button>
+                </p>
+              )}
+              {suggestions.didYouMean && (
+                <p>
+                  <span className="text-white/50">{`> DID_YOU_MEAN:`}</span>{' '}
+                  <button type="button" onClick={() => searchFor(suggestions.didYouMean!)} className="text-accent-200 underline underline-offset-2 hover:text-white">
+                    {suggestions.didYouMean}
+                  </button>
+                </p>
+              )}
+            </div>
+
+            {suggestions.related.length > 0 && (
+              <div className="mb-4">
+                <p className="text-xs uppercase opacity-70 mb-2">Related projects:</p>
+                <ul className="flex flex-col gap-2">
+                  {suggestions.related.map(({ project, reason }) => (
+                    <li key={project.id}>
+                      <button
+                        type="button"
+                        onClick={() => searchFor(project.title)}
+                        className="w-full text-left px-3 py-2 bg-accent-900/40 hover:bg-accent-500/20 border border-accent-500/30 text-accent-200 rounded transition-colors duration-300"
+                      >
+                        <span aria-hidden="true">{project.icon} </span>{project.title}
+                        <span className="block text-[10px] text-white/50">{reason}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <p className="animate-pulse mb-6 mt-4 text-accent-400/70">{`> RECOMMENDATION: INITIATE_PROTOCOL_OVERRIDE`}</p>
 
             {/* Suggested Protocols */}
