@@ -5,7 +5,7 @@ import soundSystem from '../../lib/SoundSystem';
 import CardTagList from '../Card/CardTagList';
 import CardFavoriteButton from '../Card/CardFavoriteButton';
 import CardCopyLinkButton from '../Card/CardCopyLinkButton';
-import { ProjectConnectivityBadge } from '../ProjectMetaBadges';
+import { ProjectConnectivityBadge, ProjectRequirementsBadge } from '../ProjectMetaBadges';
 import highlightMatch from '../Card/highlightMatch';
 import type { Project } from '../../types';
 import type { CardTagInteractionProps, CardSearchProps } from '../Card/cardTypes';
@@ -121,6 +121,7 @@ export default memo(function FeaturedSection({
                   <p className="text-[11px] text-gray-300 line-clamp-2 leading-relaxed">
                     {highlightMatch(project.description, searchQuery, regex)}
                   </p>
+                  <ProjectRequirementsBadge project={project} variant="card" className="mt-1.5 w-fit" />
                 </div>
 
                 <div className="mt-2 flex items-center justify-between gap-1 pt-1.5 border-t border-white/5">

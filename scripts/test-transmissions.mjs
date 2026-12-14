@@ -4,6 +4,7 @@ import {
   formatTransmissionDate,
   parseChangelog,
   deriveTransmissions,
+  deriveRecentUpdates,
 } from '../src/lib/transmissions.ts';
 import { validateProjects, ProjectValidationError } from '../src/lib/validateProjects.ts';
 
@@ -126,6 +127,63 @@ describe('transmissions module', () => {
 
     it('returns empty array when input is empty or invalid', () => {
       assert.deepEqual(deriveTransmissions([]), []);
+    });
+  });
+
+  describe('deriveRecentUpdates', () => {
+    const project = (id, changelog = null, year = 2024) => ({ id, title: `P${id}`, year, changelog });
+    const deployDates = (map) => (p) => map[p.id] ?? null;
+
+    it('orders by real deploy date, not by the changelog date', () => {
+      const projects = [
+        project(1, '2026-12-01 · Newest changelog'),   // changelog says December...
+        project(2, '2026-01-01 · Oldest changelog'),   // ...but this one actually deployed last
+      ];
+      const result = deriveRecentUpdates(projects, deployDates({ 1: '2026-09-07T07:22:43.000Z', 2: '2026-11-20T10:00:00.000Z' }));
+      assert.deepEqual(result.map((t) => t.projectId), [2, 1]);
+      assert.equal(result[0].date, '2026-11-20');
+      assert.equal(result[0].formattedDate, 'NOV 20, 2026');
+    });
+
+    it('keeps the changelog summary but shows the deploy date', () => {
+      const [item] = deriveRecentUpdates([project(1, '2026-08-12 · Added levels.')], deployDates({ 1: '2026-09-07T07:22:43.000Z' }));
+      assert.equal(item.summary, 'Added levels.');
+      assert.equal(item.formattedDate, 'SEP 7, 2026');
+    });
+
+    it('lists a project with a deploy date but no changelog as "Deployed"', () => {
+      const [item] = deriveRecentUpdates([project(3)], deployDates({ 3: '2026-10-31T00:54:24.000Z' }));
+      assert.equal(item.summary, 'Deployed');
+      assert.equal(item.raw, '');
+    });
+
+    it('falls back to the changelog date when no deploy date is known', () => {
+      const [item] = deriveRecentUpdates([project(4, '2026-07-04 · Patch.')], deployDates({}));
+      assert.equal(item.date, '2026-07-04');
+      assert.equal(item.summary, 'Patch.');
+    });
+
+    it('omits projects with neither a deploy date nor a changelog', () => {
+      assert.deepEqual(deriveRecentUpdates([project(5), project(6, '   ')], deployDates({})), []);
+    });
+
+    it('mixes dated and changelog-only entries on one timeline', () => {
+      const projects = [project(1, '2026-10-01 · A'), project(2), project(3, '2026-08-01 · C')];
+      const result = deriveRecentUpdates(projects, deployDates({ 2: '2026-09-15T00:00:00.000Z' }));
+      assert.deepEqual(result.map((t) => t.projectId), [1, 2, 3]);
+    });
+
+    it('breaks date ties by highest project id and caps the list', () => {
+      const projects = Array.from({ length: 12 }, (_, i) => project(i + 1));
+      const sameDay = (p) => `2026-09-07T0${p.id % 10}:00:00.000Z`;
+      const result = deriveRecentUpdates(projects, sameDay, 5);
+      assert.equal(result.length, 5);
+      assert.deepEqual(result.map((t) => t.projectId), [12, 11, 10, 9, 8]);
+    });
+
+    it('leaves deriveTransmissions (patch notes) on changelog dates only', () => {
+      const [item] = deriveTransmissions([project(1, '2026-08-12 · Added levels.')]);
+      assert.equal(item.date, '2026-08-12');
     });
   });
 

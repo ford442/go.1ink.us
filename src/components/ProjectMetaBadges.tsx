@@ -1,47 +1,17 @@
+import { lazy, Suspense } from 'react';
 import { getStatusDisplay } from '../lib/projectStatus';
 import { getConnectivityDisplay, resolveProjectConnectivity } from '../lib/projectConnectivity';
-import type { Project } from '../types';
+import { badgeStyles } from './projectBadgeStyles';
+import type { BadgeProps } from './projectBadgeStyles';
+import type { ProjectBuildLinksProps } from './ProjectBuildLinks';
 
-type BadgeVariant = 'card' | 'modal';
-
-interface BadgeSizeStyles {
-  wrap: string;
-  status: string;
-  dot: string;
-  label: string;
-  year: string;
-  featured: string;
-}
-
-interface BadgeProps {
-  project: Project;
-  variant?: BadgeVariant;
-  className?: string;
-}
-
-const sizeStyles: Record<BadgeVariant, BadgeSizeStyles> = {
-  card: {
-    wrap: 'flex flex-col gap-1',
-    status: 'flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 rounded border',
-    dot: 'w-1.5 h-1.5 rounded-full',
-    label: 'text-[9px] font-mono font-bold tracking-wider',
-    year: 'text-[9px] font-mono text-gray-400 bg-black/40 backdrop-blur-md px-1.5 py-0.5 rounded border border-white/5 w-fit',
-    featured: 'text-[9px] font-mono font-bold text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30 w-fit tracking-wider',
-  },
-  modal: {
-    wrap: 'flex flex-wrap items-center gap-2',
-    status: 'flex items-center gap-1.5 px-2 py-0.5 rounded border',
-    dot: 'w-2 h-2 rounded-full',
-    label: 'text-xs font-mono tracking-wider',
-    year: 'text-xs font-mono text-gray-400 bg-white/5 px-2 py-0.5 rounded border border-white/10',
-    featured: 'text-xs font-mono font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30 tracking-wider',
-  },
-};
+const LazyRequirementsBadge = lazy(() => import('./ProjectRequirementsBadge'));
+const LazyBuildLinks = lazy(() => import('./ProjectBuildLinks'));
 
 export function ProjectConnectivityBadge({ project, variant = 'card', className = '' }: BadgeProps) {
   const connectivity = resolveProjectConnectivity(project);
   const display = getConnectivityDisplay(connectivity.health);
-  const styles = sizeStyles[variant] ?? sizeStyles.card;
+  const styles = badgeStyles[variant] ?? badgeStyles.card;
 
   return (
     <div
@@ -49,7 +19,7 @@ export function ProjectConnectivityBadge({ project, variant = 'card', className 
       data-testid="project-connectivity-badge"
       title={
         connectivity.latencyMs != null
-          ? `Probe: ${connectivity.latencyMs}ms`
+          ? `Probe: ${connectivity.latencyMs}ms${connectivity.checkedAt ? ` · checked ${connectivity.checkedAt.slice(0, 10)}` : ''}`
           : 'Reachability from build-time catalog probe'
       }
     >
@@ -61,7 +31,7 @@ export function ProjectConnectivityBadge({ project, variant = 'card', className 
 
 export function ProjectStatusBadge({ project, variant = 'card', className = '' }: BadgeProps) {
   const display = getStatusDisplay(project.status);
-  const styles = sizeStyles[variant] ?? sizeStyles.card;
+  const styles = badgeStyles[variant] ?? badgeStyles.card;
 
   return (
     <div className={`${styles.status} ${display.borderClass} ${className}`} data-testid="project-status-badge">
@@ -71,15 +41,39 @@ export function ProjectStatusBadge({ project, variant = 'card', className = '' }
   );
 }
 
+/**
+ * Warns when the browser lacks a feature the project declares in `requires`.
+ * The detection + badge code is a lazy chunk, so nothing loads (or renders)
+ * for the many projects that declare no requirements.
+ */
+export function ProjectRequirementsBadge(props: BadgeProps) {
+  if (!props.project.requires?.length) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyRequirementsBadge {...props} />
+    </Suspense>
+  );
+}
+
+/** "Stable · Test build" links; nothing (and no chunk) unless the project has a `testUrl`. */
+export function ProjectBuildLinks(props: ProjectBuildLinksProps) {
+  if (!props.project.testUrl) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyBuildLinks {...props} />
+    </Suspense>
+  );
+}
+
 export function ProjectYearBadge({ project, variant = 'card', className = '' }: BadgeProps) {
-  const styles = sizeStyles[variant] ?? sizeStyles.card;
+  const styles = badgeStyles[variant] ?? badgeStyles.card;
   return (
     <span className={`${styles.year} ${className}`}>{project.year}</span>
   );
 }
 
 export function ProjectFeaturedBadge({ variant = 'card', className = '' }: Omit<BadgeProps, 'project'>) {
-  const styles = sizeStyles[variant] ?? sizeStyles.card;
+  const styles = badgeStyles[variant] ?? badgeStyles.card;
   return (
     <span className={`${styles.featured} ${className}`} title="Featured project">
       ★ FEATURED
@@ -104,7 +98,7 @@ export default function ProjectMetaBadges({
   showConnectivity = true,
   className = '',
 }: ProjectMetaBadgesProps) {
-  const styles = sizeStyles[variant] ?? sizeStyles.card;
+  const styles = badgeStyles[variant] ?? badgeStyles.card;
 
   return (
     <div className={`${styles.wrap} ${className}`}>

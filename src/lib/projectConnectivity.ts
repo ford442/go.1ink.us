@@ -52,18 +52,22 @@ export function getConnectivitySummary() {
 /** Effective reachability: manual override → build probe → unknown. */
 export function resolveProjectConnectivity(
   project: Pick<Project, 'id' | 'healthOverride'>,
+  records: ProjectHealthSnapshot['projects'] = snapshot.projects,
 ): ResolvedProjectConnectivity {
+  const probe = records[String(project.id)];
+
   if (project.healthOverride) {
     return {
       health: project.healthOverride,
       httpStatus: null,
       latencyMs: null,
       checkedAt: null,
+      // An override says "treat as live/degraded"; it doesn't change when the project last deployed.
+      lastModified: probe?.lastModified ?? null,
       source: 'override',
     };
   }
 
-  const probe = snapshot.projects[String(project.id)];
   if (probe) {
     return { ...probe, source: 'probe' };
   }
@@ -75,6 +79,14 @@ export function resolveProjectConnectivity(
     checkedAt: null,
     source: 'default',
   };
+}
+
+/** Deploy date `YYYY-MM-DD` (the probed page's `Last-Modified`), or null when the host sent none. */
+export function getProjectDeployedAt(
+  project: Pick<Project, 'id' | 'healthOverride'>,
+  records?: ProjectHealthSnapshot['projects'],
+): string | null {
+  return resolveProjectConnectivity(project, records).lastModified ?? null;
 }
 
 export function getProjectConnectivity(projectId: number): ResolvedProjectConnectivity {

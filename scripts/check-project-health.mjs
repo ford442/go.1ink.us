@@ -1,13 +1,19 @@
 /**
  * Build-time catalog reachability probe.
  * Fetches each project.url (HEAD, GET fallback), writes src/data/projectHealth.json.
+ * Besides reachability it records the page's `Last-Modified` header per project,
+ * the closest observable thing to a real deploy date, which "Recently Updated" sorts by.
+ *
+ * The scheduled CI run (.github/workflows/ci.yml) executes this right before the
+ * deploy build, so the shipped snapshot is hours old at most; the file committed
+ * to the repo is only a seed for local dev and PR builds.
  *
  * Privacy: server-side / CI only — no browser requests, no user tracking.
  * Does not fail the build when nodes are degraded; use --strict to exit non-zero.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectsPath = path.join(__dirname, '../src/data/projects.json');
@@ -40,7 +46,37 @@ async function fetchWithTimeout(url, method) {
   }
 }
 
-async function probeUrl(url) {
+const MIN_PLAUSIBLE_MS = Date.UTC(2000, 0, 1);
+const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * `Last-Modified` header -> UTC calendar date (`YYYY-MM-DD`), or null when
+ * absent or implausible (unparseable, epoch-0 placeholders some dynamic hosts
+ * send, or in the future). Date-only on purpose: that is all "Recently
+ * Updated" shows, and the snapshot ships in the entry bundle, where a full
+ * timestamp per project costs real gzip bytes against the budget.
+ */
+export function parseLastModified(value, now = Date.now()) {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms) || ms < MIN_PLAUSIBLE_MS || ms > now + MAX_CLOCK_SKEW_MS) return null;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function recordFromResponse(response, start, checkedAt) {
+  const health = classifyStatus(response.status);
+  return {
+    health,
+    httpStatus: response.status,
+    latencyMs: Date.now() - start,
+    checkedAt,
+    // An error page's header says nothing about when the project was deployed.
+    lastModified: health === 'live' ? parseLastModified(response.headers.get('last-modified')) : null,
+    error: null,
+  };
+}
+
+export async function probeUrl(url) {
   const checkedAt = new Date().toISOString();
   const start = Date.now();
 
@@ -51,34 +87,18 @@ async function probeUrl(url) {
       response = await fetchWithTimeout(url, 'GET');
     }
 
-    const latencyMs = Date.now() - start;
-    const health = classifyStatus(response.status);
-
-    return {
-      health,
-      httpStatus: response.status,
-      latencyMs,
-      checkedAt,
-      error: null,
-    };
-  } catch (err) {
+    return recordFromResponse(response, start, checkedAt);
+  } catch {
     try {
       const response = await fetchWithTimeout(url, 'GET');
-      const latencyMs = Date.now() - start;
-      const health = classifyStatus(response.status);
-      return {
-        health,
-        httpStatus: response.status,
-        latencyMs,
-        checkedAt,
-        error: null,
-      };
+      return recordFromResponse(response, start, checkedAt);
     } catch (retryErr) {
       return {
         health: 'unknown',
         httpStatus: null,
         latencyMs: null,
         checkedAt,
+        lastModified: null,
         error: retryErr instanceof Error ? retryErr.message : String(retryErr),
       };
     }
@@ -107,6 +127,7 @@ function resolveEffectiveHealth(project, probe) {
       httpStatus: probe.httpStatus,
       latencyMs: probe.latencyMs,
       checkedAt: probe.checkedAt,
+      lastModified: probe.lastModified,
       error: probe.error,
       overridden: true,
     };
@@ -137,6 +158,8 @@ async function main() {
       httpStatus: entry.httpStatus,
       latencyMs: entry.latencyMs,
       checkedAt: entry.checkedAt,
+      // Omitted rather than null when the host sent none: the snapshot is bundled.
+      ...(entry.lastModified ? { lastModified: entry.lastModified } : {}),
       error: entry.error,
     };
     summary[entry.health] += 1;
@@ -163,7 +186,10 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('Health check failed:', err);
-  process.exit(1);
-});
+// Only run when invoked as a script, so tests can import probeUrl/parseLastModified.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error('Health check failed:', err);
+    process.exit(1);
+  });
+}

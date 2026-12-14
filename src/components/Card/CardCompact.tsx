@@ -5,7 +5,7 @@ import CardMedia from './CardMedia';
 import CardTagList from './CardTagList';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
-import { ProjectConnectivityBadge } from '../ProjectMetaBadges';
+import { ProjectBuildLinks, ProjectConnectivityBadge, ProjectRequirementsBadge } from '../ProjectMetaBadges';
 import highlightMatch from './highlightMatch';
 import type { Project } from '../../types';
 import type { CardInteractionProps, CardActionProps, CardTagInteractionProps, CardSearchProps } from './cardTypes';
@@ -100,9 +100,10 @@ export default function CardCompact({
             isSelected={isSelected}
           />
 
-          {/* Connectivity Badge */}
-          <div className="absolute top-2 left-2 z-20 pointer-events-auto scale-90 origin-top-left">
+          {/* Connectivity + requirements badges */}
+          <div className="absolute top-2 left-2 z-20 pointer-events-auto scale-90 origin-top-left flex flex-col items-start gap-1">
             <ProjectConnectivityBadge project={project} variant="card" />
+            <ProjectRequirementsBadge project={project} variant="card" />
           </div>
 
           {/* Actions (Favorite + Copy Link) */}
@@ -152,6 +153,7 @@ export default function CardCompact({
             searchQuery={searchQuery}
             regex={regex}
           />
+          <ProjectBuildLinks project={project} className="relative z-20 mt-2" />
         </div>
       </div>
     </div>

@@ -60,11 +60,24 @@ export default function ProjectQuickViewActions({
         onClick={() => trackProjectLaunch(project.id, 'modal')}
         className={`${isEmbeddable ? '' : 'flex-1 '} bg-accent-500/20 hover:bg-accent-500/30 text-accent-300 border border-accent-400/50 hover:border-accent-300 px-6 py-3 rounded-lg font-bold tracking-widest uppercase text-sm flex items-center justify-center gap-2 transition-all duration-300 hover:shadow-[0_0_20px_rgba(var(--rgb-accent-400),0.4)] group`}
       >
-        Open External
+        {project.testUrl ? 'Open Stable' : 'Open External'}
         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 transform group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
         </svg>
       </a>
+
+      {project.testUrl && (
+        <a
+          href={project.testUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackProjectLaunch(project.id, 'test_build')}
+          className="flex-1 bg-violet-500/10 hover:bg-violet-500/20 text-violet-200 border border-violet-400/40 hover:border-violet-300 px-6 py-3 rounded-lg font-bold tracking-widest uppercase text-sm flex items-center justify-center gap-2 transition-all duration-300"
+        >
+          Test Build
+          <span aria-hidden="true">↗</span>
+        </a>
+      )}
 
       <div className="flex gap-2">
         <button
