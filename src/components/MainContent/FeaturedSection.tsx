@@ -52,7 +52,7 @@ export default memo(function FeaturedSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] auto-rows-fr gap-3 md:gap-4">
         {displayItems.map((project) => {
           const isFavorite = favorites.includes(project.id);
           const isHovered = hoveredProjectId === project.id;
