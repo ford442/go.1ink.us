@@ -9,13 +9,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from '../src/constants.ts';
 import { orbitValidationError } from '../src/lib/validateOrbit.ts';
+import { projectExtrasError } from '../src/lib/validateProjectExtras.ts';
 import { projectImagePaths } from './catalog-images.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectsPath = path.join(__dirname, '../src/data/projects.json');
 
 const ALL_TAGS = new Set(Object.values(CATEGORIES).flat());
-const VALID_STATUSES = new Set(['live', 'beta', 'archived', 'wip']);
+const VALID_STATUSES = new Set(['live', 'beta', 'test-only', 'archived', 'wip']);
 const VALID_CONNECTIVITY = new Set(['live', 'degraded', 'unknown']);
 
 const TRUSTED_EMBED_HOSTS = new Set(['go.1ink.us', 'www.go.1ink.us', 'localhost', '127.0.0.1']);
@@ -106,6 +107,10 @@ function validateProjects(projects) {
     }
     if (project.changelog !== null && typeof project.changelog !== 'string') {
       fail(`Project "${project.title}" changelog must be a string or null`);
+    }
+    const extrasError = projectExtrasError(project);
+    if (extrasError !== null) {
+      fail(`Project "${project.title}" (id ${project.id}): ${extrasError}`);
     }
     const orbitError = orbitValidationError(project.orbit);
     if (orbitError !== null) {

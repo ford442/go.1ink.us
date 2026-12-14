@@ -7,6 +7,7 @@ import { canPreviewProject } from '../../lib/projectEmbed';
 import ProjectQuickViewMedia from './ProjectQuickViewMedia';
 import ProjectQuickViewEmbed from './ProjectQuickViewEmbed';
 import ProjectQuickViewHeader from './ProjectQuickViewHeader';
+import ProjectQuickViewRequirements from './ProjectQuickViewRequirements';
 import ProjectQuickViewRelated from './ProjectQuickViewRelated';
 import ProjectQuickViewChangelog from './ProjectQuickViewChangelog';
 import ProjectQuickViewActions from './ProjectQuickViewActions';
@@ -80,6 +81,7 @@ export default function ProjectQuickView() {
 
               <div>
                 <ProjectQuickViewHeader project={selectedProject} />
+                <ProjectQuickViewRequirements project={selectedProject} />
                 <ProjectQuickViewRelated
                   project={selectedProject}
                   relatedProjects={relatedProjects}

@@ -4,7 +4,7 @@ import type { ConnectivityHealth, Project, ProjectStatus } from '../types';
 
 const VALID_CONNECTIVITY = new Set<ConnectivityHealth>(['live', 'degraded', 'unknown']);
 
-const VALID_STATUSES = new Set<ProjectStatus>(['live', 'beta', 'archived', 'wip']);
+const VALID_STATUSES = new Set<ProjectStatus>(['live', 'beta', 'test-only', 'archived', 'wip']);
 
 export class ProjectValidationError extends Error {
   constructor(message: string) {
@@ -71,11 +71,12 @@ export function validateProjects(projects: Project[]): void {
       assert(typeof project.changelog === 'string' && project.changelog.trim().length > 0,
         `Project "${project.title}" changelog must be a non-empty string or null`);
     }
-    // `orbit` is deliberately not checked here: this validator runs in the
-    // entry bundle, which has no budget headroom for it. CI's
-    // validate:projects (scripts/validate-projects.mjs) enforces it via
-    // validateOrbit.ts, and lib/orbitalOps.ts re-checks on first use inside
-    // the lazy Orbital Ops chunk, skipping any orbit that fails.
+    // `orbit`, `requires` and `testUrl` are deliberately not checked here: this
+    // validator runs in the entry bundle, which has no budget headroom for
+    // them. CI's validate:projects (scripts/validate-projects.mjs) enforces
+    // them via validateOrbit.ts / validateProjectExtras.ts, and the lazy
+    // consumers tolerate a bad value (lib/orbitalOps.ts skips a failing orbit;
+    // the requirements badge falls back to the raw capability name).
 
     assert(Array.isArray(project.relatedIds), `Project "${project.title}" relatedIds must be an array`);
     for (const relatedId of project.relatedIds) {

@@ -12,8 +12,14 @@ const ASSETS = join(DIST, 'assets');
  * Toast now use CSS animations; `vendor-motion` only loads with ShortcutCheatsheet),
  * so the initial bundle dropped from ~156 KB to ~116 KB. Budget is set with headroom
  * above that for incidental growth while still catching real regressions early.
+ *
+ * 131 -> 132 KB: the CI deploy build bundles a health snapshot that now carries a
+ * deploy date per project (~0.2 KB gzip once populated), plus the `test-only`
+ * status, "Recently Updated" ordering and requirements/testUrl plumbing. The
+ * requirements badge, capability detection and test-build links stay in lazy
+ * chunks; only data-driven wrappers are eager.
  */
-const INITIAL_GZIP_BUDGET_KB = 131;
+const INITIAL_GZIP_BUDGET_KB = 132;
 
 function gzipSize(bytes) {
   return gzipSync(bytes).length;

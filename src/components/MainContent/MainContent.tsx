@@ -7,6 +7,7 @@ import { useOverlayContextMenuContext } from '../../app/context/OverlayContextMe
 import { useOverlayChromeContext } from '../../app/context/OverlayChromeContext';
 import { useEffectsContext } from '../../app/context/EffectsContext';
 import { BrandImage } from '../ProjectImage';
+import { getProjectDeployedAt } from '../../lib/projectConnectivity';
 import ViewToolbar from './ViewToolbar';
 import ProjectGridView from './ProjectGridView';
 import FeaturedSection from './FeaturedSection';
@@ -49,7 +50,7 @@ export default function MainContent() {
   );
 
   const recentProjects = useMemo(
-    () => filteredProjects.filter((project) => Boolean(project.changelog)),
+    () => filteredProjects.filter((project) => Boolean(project.changelog) || getProjectDeployedAt(project) !== null),
     [filteredProjects]
   );
 

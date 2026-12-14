@@ -1,6 +1,7 @@
 // Single Node test entrypoint so CI reports individual cases rather than one
 // subprocess result per test file.
 import './test-audio-notes.mjs';
+import './test-capabilities.mjs';
 import './test-catalog-images.mjs';
 import './test-command-registry.mjs';
 import './test-constellation-gpu.mjs';
@@ -11,6 +12,7 @@ import './test-mission-control.mjs';
 import './test-orbital-ops.mjs';
 import './test-platform.mjs';
 import './test-performance-mode.mjs';
+import './test-project-health.mjs';
 import './test-project-browser.mjs';
 import './test-search.mjs';
 import './test-search-suggest.mjs';

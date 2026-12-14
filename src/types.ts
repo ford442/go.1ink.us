@@ -9,7 +9,19 @@ export type ThemeId = 'cyan' | 'purple' | 'emerald' | 'gold';
 
 export type SortOption = 'Featured' | 'Newest' | 'A-Z' | 'Random' | 'Most Complex';
 
-export type ProjectStatus = 'live' | 'beta' | 'archived' | 'wip';
+/**
+ * Catalog lifecycle (distinct from reachability, `ConnectivityHealth`):
+ * `live` stable and supported; `beta` public but still changing; `test-only`
+ * exists only as a test build (don't send visitors to it as if it were
+ * stable); `wip` in active development; `archived` kept for the record.
+ */
+export type ProjectStatus = 'live' | 'beta' | 'test-only' | 'archived' | 'wip';
+
+/**
+ * Browser features a project needs to run. The key set lives in
+ * `CAPABILITY_LABELS` and the detectors in `lib/capabilities.ts`.
+ */
+export type Capability = 'webgpu' | 'webaudio' | 'midi' | 'wasm' | 'webcam';
 
 /** Reachability from build-time probes (distinct from catalog `ProjectStatus`). */
 export type ConnectivityHealth = 'live' | 'degraded' | 'unknown';
@@ -20,6 +32,12 @@ export interface ProjectHealthRecord {
   latencyMs: number | null;
   checkedAt: string | null;
   error?: string | null;
+  /**
+   * UTC date (`YYYY-MM-DD`) from the probed page's `Last-Modified` header: the
+   * closest thing to a real deploy date the static hub can observe. Absent
+   * when the server sends none (dynamic hosts) or sends an implausible value.
+   */
+  lastModified?: string | null;
 }
 
 export interface ProjectHealthSnapshot {
@@ -102,6 +120,10 @@ export interface Project {
   changelog: string | null;
   /** Manual reachability override; wins over build-time probe data. */
   healthOverride?: ConnectivityHealth | null;
+  /** Browser features this project needs; cards warn when one is missing. */
+  requires?: Capability[];
+  /** Optional separate test/staging build (http/https); cards show "Stable · Test build". */
+  testUrl?: string | null;
   /**
    * Optional orbit for the Orbital Ops ground station (see src/lib/orbitalOps.ts).
    * Projects without one stay plain graph/constellation nodes.

@@ -66,6 +66,42 @@ export function parseChangelog(
 }
 
 /**
+ * "Recently Updated": newest first, dated by when the project actually
+ * deployed (`deployedAtOf`, a `YYYY-MM-DD`/ISO date from the build-time probe) and only
+ * falling back to its hand-written changelog date when no deploy date is known.
+ * A changelog, when present, supplies the summary either way. Projects with
+ * neither a deploy date nor a changelog are left out.
+ */
+export function deriveRecentUpdates(
+  projects: Project[],
+  deployedAtOf: (project: Project) => string | null,
+  limit = 8,
+): Transmission[] {
+  const updates: Transmission[] = [];
+
+  for (const project of projects) {
+    const changelog = project.changelog?.trim() ? parseChangelog(project.changelog, project.year) : null;
+    const deployedAt = deployedAtOf(project);
+    const date = deployedAt ? deployedAt.slice(0, 10) : changelog?.date;
+    if (!date) continue;
+
+    updates.push({
+      id: `recent-${project.id}-${date}`,
+      projectId: project.id,
+      project,
+      date,
+      formattedDate: formatTransmissionDate(date),
+      summary: changelog?.summary ?? 'Deployed',
+      raw: project.changelog ?? '',
+    });
+  }
+
+  return updates
+    .sort((a, b) => b.date.localeCompare(a.date) || b.projectId - a.projectId)
+    .slice(0, limit);
+}
+
+/**
  * Derives a clean, reverse-chronologically sorted list of transmissions
  * from projects with non-null changelog entries.
  */

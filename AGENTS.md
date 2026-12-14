@@ -132,13 +132,24 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to `main`:
 
 Branch protection should require the **CI** checks to pass before merge.
 
+The same workflow also runs **every 6 hours** (`schedule`) and on demand
+(`workflow_dispatch`, the "Run workflow" button). Those runs execute the full
+CI against the latest `main` commit and then redeploy it, so the catalog health
+and deploy dates baked into the bundle (see "Catalog reachability") are never
+older than the last scheduled run. Just before deploying, the e2e job runs
+`npm run check:health` and rebuilds; the tests themselves run against the
+committed snapshot so a project being down never fails CI. Scheduled runs share
+the `ci-refs/heads/main` concurrency group with pushes, so deploys never race.
+Scheduled workflows only run from the default branch, and GitHub disables them
+after 60 days without repo activity.
+
 `.github/workflows/wasm.yml` is an **optional** job that only runs when `packages/visual-core/**` or the WASM adapter changes: it installs the pinned Emscripten, runs `npm run build:wasm`, and fails if the committed `visual-core.wasm` differs from what the sources build (the build is byte-for-byte deterministic for a given Emscripten version). Don't make it a required check — path filtering means it doesn't report on unrelated PRs.
 
 ---
 
 ### Bundle budget
 
-Production build enforces an **initial JS gzip budget of 131 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~131.0 KB (only ~36 bytes of headroom): it was ~130.3 KB before the direct card `Open` link, the card-motion gate and the platform-aware shortcut hint (~0.7 KB together; trimmed by reusing `Card/highlightMatch` in `DecryptText`), and ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That last change pushed it over the old 130 KB budget, so the budget was raised to 131 KB, leaving very little headroom — check the build output before adding anything eager. The cheapest next saving is lazy-loading `CardGridBack` (the diagnostics back face is only needed once a card is flipped). Heavy views are code-split with `React.lazy`:
+Production build enforces an **initial JS gzip budget of 132 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~131.0 KB with the committed health seed and ~131.1 KB once CI's snapshot carries a deploy date for every project: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That pushed it over the old 130 KB budget (raised to 131 KB); then per-project deploy dates in the bundled health snapshot, the `test-only` status, deploy-date ordering for "Recently Updated" and the `requires`/`testUrl` wrappers pushed a fully populated CI build ~50 B past 131 KB, so it was raised to 132 KB. Remember that **a populated CI snapshot is larger than the committed seed** — measure with every project's `lastModified` filled in, or the scheduled deploy can fail the budget check. Check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
 
 | Chunk | Loads when |
 |-------|------------|
@@ -153,6 +164,8 @@ Production build enforces an **initial JS gzip budget of 131 KB** (entry + modul
 | `OrbitalOpsPanel` + `orbitalOps` (propagator/pass half of `src/ground/`) | Orbital Ops opened (Omni, `orbital` command), or first `passes`/`horizon`/`station` command (`orbitalTerminal`) |
 | `ConstellationOrbitalOverlay` | Constellation view opened (HUD over 3D, pass table under the 2D fallback) |
 | `EmptyState` | A search/filter matches nothing |
+| `ProjectRequirementsBadge` + `capabilities` | A rendered project declares `requires` (the eager `ProjectRequirementsBadge` wrapper in `ProjectMetaBadges.tsx` renders nothing otherwise). `capabilities` (feature detection + `CAPABILITY_LABELS`) is shared with the lazy quick view |
+| `ProjectBuildLinks` | A rendered project has a `testUrl` |
 | `vendor-motion` (`framer-motion`) | Only with `ShortcutCheatsheet` — no longer on the critical path |
 | `loadVisualCore` (WASM adapter) + `visual-core-*.wasm` (~10 KB gzip) | Imported/fetched by the visuals worker on the first layer that requests the WASM core (Full mode only). The `.wasm` is never preloaded (the budget script fails if `index.html` references one) and never precached by the service worker; a runtime cache rule keeps it after first use |
 
@@ -509,6 +522,9 @@ file under ~250 LOC:
 - `useFavoriteBurst.ts` / `CardFavoriteBurst.tsx` — the favorite-toggle particle animation.
 - `CardMedia.tsx`, `CardTagList.tsx`, `CardTechBadges.tsx`, `ComplexityMeter.tsx`, `CardFavoriteButton.tsx`, `CardCopyLinkButton.tsx`, `CardOpenButton.tsx` — presentational pieces shared across layout variants (each takes a `variant` prop for per-layout styling differences).
 - `highlightMatch.tsx`, `cardStyles.ts` — small shared helpers.
+- `ProjectRequirementsBadge` / `ProjectBuildLinks` (`components/`, wrappers in `ProjectMetaBadges.tsx`) — the amber "⚠ Requires WebGPU" badge and the "Stable · Test build" links. Both are lazy and render nothing unless the project has `requires` / `testUrl`.
+
+**3D grid-card gotcha.** Everything inside `CardGridFront`'s `preserve-3d` container paints *under* the full-cover `z-[5]` "View details" button, so a link or button placed there can't be clicked (the existing tag pills are affected too). Interactive controls must be direct children of the front face with a high `z-index` and `pointer-events-auto`, like the favorite/copy/flip buttons — `ProjectBuildLinks` is placed that way (`absolute bottom-1.5 left-10 z-30`).
 
 Note: `isVisible` (from `useCardMedia`) is only ever driven to `true` while
 the grid layout is mounted, because only `CardGrid` attaches the shared
@@ -643,11 +659,34 @@ which only drive the sidebar's tag sub-filters. Every tag must exist in `CATEGOR
 (`src/constants.ts`, the single runtime and validation source); invalid tags fail
 `npm run validate:projects` and CI.
 
-The optional `orbit` field (see Orbital Ops below) is the one exception to
+The optional `orbit`, `requires` and `testUrl` fields are the exception to
 runtime validation: `validateProjects.ts` runs in the entry bundle, which has
-no budget headroom, so `orbit` is checked by `scripts/validate-projects.mjs`
-(CI) via `src/lib/validateOrbit.ts`, and again by `lib/orbitalOps.ts` inside
-the lazy chunk, which skips any orbit that fails.
+no budget headroom, so they are checked by `scripts/validate-projects.mjs`
+(CI) via `src/lib/validateOrbit.ts` / `src/lib/validateProjectExtras.ts`. The
+lazy consumers tolerate a bad value (`lib/orbitalOps.ts` skips a failing orbit;
+the requirements badge falls back to the raw capability name), so CI is the
+gate — don't skip `npm run validate:projects`.
+
+**Status** is the catalog lifecycle, separate from reachability: `live` (stable),
+`beta` (public, still changing), `test-only` (exists only as a test build),
+`wip`, `archived`. Non-`live` statuses show on the card without a hover; `live`
+is the unremarkable default. Pick the real one — a catalog of all-`live` hides
+which projects are experimental.
+
+**`requires`** lists browser features a project needs (`webgpu`, `webaudio`,
+`midi`, `wasm`, `webcam`; keys in `CAPABILITY_LABELS`, `lib/capabilities.ts`).
+Cards, the featured shelf and the list/matrix/compact rows show an amber
+"⚠ Requires WebGPU" badge **only when the visitor's browser lacks it**; Quick
+View always lists every requirement with ✓/⚠. Detection is a module-level
+snapshot (`detectCapabilities`), not context. WebGPU is checked twice: API
+presence synchronously, then — only when a rendered project requires it — a
+one-time `requestAdapter()` probe, because browsers (including headless
+Chromium) expose `navigator.gpu` yet hand back no adapter.
+
+**`testUrl`** (optional http(s) URL, different from `url`) is a separate test
+build: cards show "Stable · Test build" links (`ProjectBuildLinks`) and Quick
+View adds a "Test Build" action next to "Open Stable". Shown on the grid and
+compact cards and in Quick View only — list/matrix rows are too dense.
 
 Quick View resolves `relatedIds` into in-hub navigation, exposes `repo` as a
 secure external source link, and renders `changelog` in a native accessible
@@ -655,7 +694,8 @@ disclosure. The modal is lazy-loaded on first open.
 
 ```typescript
 // src/types.ts
-export type ProjectStatus = 'live' | 'beta' | 'archived' | 'wip';
+export type ProjectStatus = 'live' | 'beta' | 'test-only' | 'archived' | 'wip';
+export type Capability = 'webgpu' | 'webaudio' | 'midi' | 'wasm' | 'webcam';
 
 export interface Project {
   id: number;
@@ -676,6 +716,8 @@ export interface Project {
   relatedIds: number[];    // Other project ids in this hub
   changelog: string | null;
   healthOverride?: 'live' | 'degraded' | 'unknown' | null; // optional manual reachability override
+  requires?: Capability[];       // browser features needed; cards warn when one is missing (CI-validated)
+  testUrl?: string | null;       // optional separate test build; "Stable · Test build" links (CI-validated)
   orbit?: { tle?: string; elements?: ProjectOrbitElements } | null; // exactly one of tle/elements; see Orbital Ops
 }
 ```
@@ -684,7 +726,11 @@ export interface Project {
 
 Reachability is **not** measured in the browser (zero impact on TTI). CI /
 local `npm run check:health` probes each `project.url` and writes
-`src/data/projectHealth.json`, which is bundled at build time.
+`src/data/projectHealth.json`, which is bundled at build time. The file
+committed to the repo is only a **seed** for local dev and PR builds (it carries
+`source: "local"` and no deploy dates); the build that ships is produced right
+after a fresh probe by the scheduled/push deploy job (see "CI"), so don't hand-
+edit it or commit a refresh from a machine that can't reach every project.
 
 | Health | Meaning |
 |--------|---------|
@@ -693,7 +739,19 @@ local `npm run check:health` probes each `project.url` and writes
 | `UNKNOWN` | Probe failed or no snapshot yet |
 
 Optional per-project `healthOverride` in `projects.json` wins over probe
-data (useful for staging URLs or manual incident flags).
+data (useful for staging URLs or manual incident flags); it does not hide the
+project's deploy date.
+
+**Deploy dates.** The probe also records the page's `Last-Modified` header as a
+`YYYY-MM-DD` `lastModified` per project — the closest thing to a real deploy date
+the static hub can see (it is the project's entry document, so it can understate
+a deploy that didn't touch it). Only healthy responses count; epoch-0 and future
+dates are rejected, and hosts that send no header (e.g. dynamic sites) simply
+have none. The **Recently Updated** shelf (dense layout, `deriveRecentUpdates`)
+orders by that date, falling back to the changelog's own date when there is none,
+and lists projects with a deploy date but no changelog as "Deployed". The
+Patch Feed panel (`deriveTransmissions`) stays on changelog dates. Card tooltips
+show when the reachability was last checked.
 
 **Privacy:** probes run server-side in CI or on a developer machine only.
 The static site displays precomputed results — no user tracking, no runtime
@@ -701,7 +759,7 @@ fetch from visitor browsers, no third-party analytics.
 
 Command header **NET** shows `live/total` reachable nodes; cards show a
 connectivity badge (`ProjectConnectivityBadge`) separate from catalog
-lifecycle status (`ProjectStatusBadge`: beta/wip/archived).
+lifecycle status (`ProjectStatusBadge`: beta/test-only/wip/archived).
 
 ```bash
 npm run check:health          # refresh projectHealth.json
@@ -927,8 +985,10 @@ oversight — **drop it** (point `typescript` straight at
    (or add optimized variants under `public/images/projects/`).
 
 3. Optional fields: set `featured: true` for homepage prominence,
-   `status: "beta"` / `"wip"` while not production-ready, `repo` for GitHub links,
-   `relatedIds` for cross-links, `accent` for per-card neon theming.
+   `status: "beta"` / `"test-only"` / `"wip"` while not production-ready, `repo` for GitHub links,
+   `relatedIds` for cross-links, `accent` for per-card neon theming,
+   `requires` (e.g. `["webgpu", "webaudio"]`) for browser features it needs,
+   `testUrl` for a separate test build.
 
 ### Adding a New Category
 

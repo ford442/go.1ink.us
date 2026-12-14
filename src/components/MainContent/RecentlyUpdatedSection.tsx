@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import soundSystem from '../../lib/SoundSystem';
-import { deriveTransmissions } from '../../lib/transmissions';
+import { getProjectDeployedAt } from '../../lib/projectConnectivity';
+import { deriveRecentUpdates } from '../../lib/transmissions';
 import type { Project } from '../../types';
 
 interface RecentlyUpdatedSectionProps {
@@ -13,7 +14,7 @@ export default memo(function RecentlyUpdatedSection({
   onProjectClick,
 }: RecentlyUpdatedSectionProps) {
   const transmissions = useMemo(
-    () => deriveTransmissions(recentProjects || []),
+    () => deriveRecentUpdates(recentProjects || [], getProjectDeployedAt),
     [recentProjects],
   );
 
@@ -25,7 +26,7 @@ export default memo(function RecentlyUpdatedSection({
         <div className="flex items-center gap-2">
           <span className="text-accent-400 text-xs animate-pulse">⚡</span>
           <h2 id="recently-updated-heading" className="text-xs font-mono font-bold tracking-widest text-accent-300 uppercase">
-            RECENT_TRANSMISSIONS // PATCH_NOTES
+            RECENT_DEPLOYS // PATCH_NOTES
           </h2>
           <span className="text-[10px] font-mono text-gray-500">[{transmissions.length}]</span>
         </div>
@@ -37,7 +38,7 @@ export default memo(function RecentlyUpdatedSection({
             key={item.id}
             type="button"
             className="group flex items-center gap-2.5 bg-black/40 hover:bg-accent-950/40 border border-white/10 hover:border-accent-400/50 rounded-lg py-1.5 px-3 shrink-0 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-[0_0_12px_rgba(var(--rgb-accent-400),0.25)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
-            aria-label={`View patch notes for ${item.project.title}`}
+            aria-label={`${item.raw ? 'View patch notes for' : 'View details for'} ${item.project.title}`}
             onClick={(e) => {
               e.preventDefault();
               soundSystem.playClick();

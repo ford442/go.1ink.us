@@ -9,7 +9,7 @@ import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
 import CardOpenButton from './CardOpenButton';
 import { CardGridEffectsTop, CardGridEffectsOverlay } from './CardGridEffects';
-import ProjectMetaBadges, { ProjectConnectivityBadge } from '../ProjectMetaBadges';
+import ProjectMetaBadges, { ProjectBuildLinks, ProjectConnectivityBadge, ProjectRequirementsBadge } from '../ProjectMetaBadges';
 import highlightMatch from './highlightMatch';
 import type { FocusEvent, KeyboardEvent } from 'react';
 import type { Project } from '../../types';
@@ -119,6 +119,15 @@ export default function CardGridFront({
         <CardCopyLinkButton variant="grid" project={project} onCopyLink={onCopyLink} />
       </div>
 
+      {/* A direct child of the front face, like the buttons above: anything inside the preserve-3d
+          block below paints under the full-cover click button, so links placed there are unclickable.
+          Sits in the content block's free bottom padding strip, so it doesn't affect layout. */}
+      <ProjectBuildLinks
+        project={project}
+        className="absolute bottom-1.5 left-10 z-30"
+        style={{ transform: 'translateZ(60px)' }}
+      />
+
       {/* Image Area with overlay gradient */}
       <div className="h-full flex flex-col pointer-events-none" style={{ transformStyle: 'preserve-3d' }}>
         <CardMedia
@@ -136,7 +145,9 @@ export default function CardGridFront({
           style={{ transform: 'translateZ(40px)' }}
         >
           <ProjectConnectivityBadge project={project} variant="card" />
-          <div className={`flex flex-col gap-1 ${isHovered || project.featured ? 'opacity-100' : 'opacity-0'}`}>
+          <ProjectRequirementsBadge project={project} variant="card" />
+          {/* Non-live statuses (beta / test-only / wip / archived) always show; `live` is the unremarkable default. */}
+          <div className={`flex flex-col gap-1 ${isHovered || project.featured || project.status !== 'live' ? 'opacity-100' : 'opacity-0'}`}>
             <ProjectMetaBadges project={project} variant="card" showConnectivity={false} />
           </div>
           {ping > 0 && (

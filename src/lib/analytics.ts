@@ -10,7 +10,7 @@ const ROLLING_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type AnalyticsEvent = 'project_launch' | 'filter_use' | 'display_mode';
 
-export type ProjectLaunchSource = 'modal' | 'context_menu' | 'embed_dock' | 'card';
+export type ProjectLaunchSource = 'modal' | 'context_menu' | 'embed_dock' | 'card' | 'test_build';
 
 export interface RecentLaunch {
   projectId: number;

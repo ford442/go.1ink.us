@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -145,6 +145,49 @@ test('project cards show reachability badge', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('project-connectivity-badge').first()).toBeVisible();
   await expect(page.getByTestId('project-connectivity-badge').first()).toContainText(/LIVE|DEGRADED|UNKNOWN/);
+});
+
+type WebGpuStub = 'absent' | 'no-adapter' | 'adapter';
+
+// Pin WebGPU so the assertions don't depend on the CI runner's GPU: no API at all,
+// the API without an adapter (headless Chromium's usual state), or a working adapter.
+async function stubWebGpu(page: Page, mode: WebGpuStub) {
+  await page.addInitScript((stub) => {
+    const gpu = stub === 'absent' ? undefined : { requestAdapter: async () => (stub === 'adapter' ? {} : null) };
+    Object.defineProperty(Navigator.prototype, 'gpu', { get: () => gpu, configurable: true });
+  }, mode);
+}
+
+for (const mode of ['absent', 'no-adapter'] as const) {
+  test(`card warns "Requires WebGPU" when WebGPU is unavailable (${mode})`, async ({ page }) => {
+    await stubWebGpu(page, mode);
+    await page.goto('/?q=XM Player');
+    await expect(page.locator('#project-card-17').getByTestId('project-requirements-badge')).toContainText('Requires WebGPU');
+  });
+}
+
+test('no WebGPU warning when an adapter is available', async ({ page }) => {
+  await stubWebGpu(page, 'adapter');
+  await page.goto('/?q=XM Player');
+  await expect(page.locator('#project-card-17')).toBeVisible();
+  await expect(page.getByTestId('project-requirements-badge')).toHaveCount(0);
+});
+
+test('projects without unmet requirements show no warning', async ({ page }) => {
+  await stubWebGpu(page, 'absent');
+  await page.goto('/?q=Tetris');
+  await expect(page.locator('#project-grid [id^="project-card-"]')).toHaveCount(1);
+  await expect(page.getByTestId('project-requirements-badge')).toHaveCount(0);
+});
+
+test('quick view lists requirements and flags the unsupported one', async ({ page }) => {
+  await stubWebGpu(page, 'no-adapter');
+  await page.goto('/?q=XM Player');
+  await page.getByRole('button', { name: 'View details for XM Player' }).click();
+  const requirements = page.getByRole('dialog').getByTestId('project-requirements');
+  await expect(requirements).toBeVisible({ timeout: 10_000 });
+  await expect(requirements.getByRole('listitem').filter({ hasText: 'WebGPU' })).toContainText('not supported');
+  await expect(requirements.getByRole('listitem').filter({ hasText: 'WebAssembly' })).toContainText('(supported)');
 });
 
 test('map view loads without crashing', async ({ page }) => {

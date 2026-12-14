@@ -9,6 +9,7 @@ import ComplexityMeter from './ComplexityMeter';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
 import CardOpenButton from './CardOpenButton';
+import { ProjectRequirementsBadge } from '../ProjectMetaBadges';
 import highlightMatch from './highlightMatch';
 import type { Project } from '../../types';
 import type { CardInteractionProps, CardActionProps, CardTagInteractionProps, CardSearchProps } from './cardTypes';
@@ -136,6 +137,7 @@ export default function CardMatrix({
              </h3>
              {/* Tech badges inline (hide on very small screens) */}
              <CardTechBadges variant="matrix" tech={project.tech} searchQuery={searchQuery} regex={regex} />
+             <ProjectRequirementsBadge project={project} variant="card" className="shrink-0" />
            </div>
            <p className="text-xs text-gray-400 truncate mt-0.5">
              {highlightMatch(project.description, searchQuery, regex)}
