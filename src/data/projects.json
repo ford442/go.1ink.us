@@ -48,6 +48,9 @@
       "React",
       "Node.js"
     ],
+    "requires": [
+      "webaudio"
+    ],
     "featured": true,
     "rank": 1,
     "year": 2024,
@@ -183,6 +186,9 @@
       "Web Audio API",
       "Canvas",
       "JS"
+    ],
+    "requires": [
+      "webaudio"
     ],
     "featured": false,
     "rank": 17,
@@ -410,6 +416,9 @@
       "WebGL",
       "Emscripten"
     ],
+    "requires": [
+      "wasm"
+    ],
     "featured": true,
     "rank": 3,
     "year": 2024,
@@ -504,6 +513,9 @@
       "TypeScript",
       "WASM"
     ],
+    "requires": [
+      "wasm"
+    ],
     "featured": true,
     "rank": 2,
     "year": 2025,
@@ -547,6 +559,11 @@
       "WebAssembly",
       "WebGPU",
       "React"
+    ],
+    "requires": [
+      "webgpu",
+      "webaudio",
+      "wasm"
     ],
     "featured": false,
     "rank": 9,

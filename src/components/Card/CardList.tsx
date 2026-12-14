@@ -4,6 +4,7 @@ import { getCardWrapperClasses } from './cardStyles';
 import CardTagList from './CardTagList';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
+import { ProjectRequirementsBadge } from '../ProjectMetaBadges';
 import highlightMatch from './highlightMatch';
 import type { MouseEvent } from 'react';
 import type { Project } from '../../types';
@@ -116,6 +117,7 @@ export default function CardList({
                {highlightMatch(project.description, searchQuery, regex)}
              </span>
           </div>
+          <ProjectRequirementsBadge project={project} variant="card" className="shrink-0" />
         </div>
 
         {/* Tags */}

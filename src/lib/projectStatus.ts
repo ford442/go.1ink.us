@@ -20,6 +20,12 @@ export const PROJECT_STATUS_DISPLAY: Record<ProjectStatus, StatusDisplay> = {
     textClass: 'text-amber-400',
     borderClass: 'border-amber-500/30',
   },
+  'test-only': {
+    label: 'TEST ONLY',
+    dotClass: 'bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.7)]',
+    textClass: 'text-violet-300',
+    borderClass: 'border-violet-500/40',
+  },
   wip: {
     label: 'WIP',
     dotClass: 'bg-yellow-400 animate-pulse shadow-[0_0_8px_rgba(250,204,21,0.8)]',

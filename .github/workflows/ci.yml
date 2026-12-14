@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Redeploys main with freshly probed catalog health + deploy dates, so the
+  # NET readout, reachability badges and "Recently Updated" never go stale
+  # between pushes. Scheduled runs always use the default branch's latest commit.
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -50,7 +56,7 @@ jobs:
       - run: python3 -m pip install requests==2.32.5
       - run: python3 -m unittest discover -s scripts -p 'test_deploy.py'
       - name: Check that this is still the latest main commit
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: deploy_revision
         run: |
           latest="$(git ls-remote origin refs/heads/main | cut -f1)"
@@ -60,6 +66,13 @@ jobs:
           else
             echo "Skipping deployment of superseded commit $GITHUB_SHA."
           fi
+      # Tests above run against the committed health snapshot so a project being
+      # down never fails CI; only the build that ships gets a live probe.
+      - name: Refresh catalog health and rebuild for deploy
+        if: steps.deploy_revision.outputs.current == 'true'
+        run: |
+          npm run check:health
+          npm run build
       - name: Deploy production
         if: steps.deploy_revision.outputs.current == 'true'
         env:
