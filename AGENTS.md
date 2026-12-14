@@ -138,7 +138,7 @@ Branch protection should require the **CI** checks to pass before merge.
 
 ### Bundle budget
 
-Production build enforces an **initial JS gzip budget of 131 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~130.3 KB: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That last change pushed it over the old 130 KB budget, so the budget was raised to 131 KB, leaving very little headroom — check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
+Production build enforces an **initial JS gzip budget of 131 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~131.0 KB (only ~36 bytes of headroom): it was ~130.3 KB before the direct card `Open` link, the card-motion gate and the platform-aware shortcut hint (~0.7 KB together; trimmed by reusing `Card/highlightMatch` in `DecryptText`), and ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That last change pushed it over the old 130 KB budget, so the budget was raised to 131 KB, leaving very little headroom — check the build output before adding anything eager. The cheapest next saving is lazy-loading `CardGridBack` (the diagnostics back face is only needed once a card is flipped). Heavy views are code-split with `React.lazy`:
 
 | Chunk | Loads when |
 |-------|------------|
@@ -195,6 +195,10 @@ Production build enforces an **initial JS gzip budget of 131 KB** (entry + modul
 - `auto` detection prioritizes 60 FPS readability and smoothness: typical desktops and laptops (<= 8 cores or < 16GB RAM), as well as mobile/touch pointers, default to `balanced` (or `lite` if cores <= 2, saveData enabled, or reduced-motion requested).
 - Only dedicated high-end workstations (12+ cores, >= 16GB RAM) detect `full` by default.
 - Users can switch explicitly to `full` anytime via the header `PERF` button, Omni Palette (`Cmd+K` -> `Performance: Full`), or terminal (`perf full`).
+
+**Card motion is opt-in** (the `card3d` flag): it covers the 3D tilt, the idle float (`animate-float-idle`), hover lift/scale, the sibling blur/dim while hovering a card, and the `DecryptText` title scramble. `card3d` is `false` in `balanced` and `lite`, and `resolvePerformanceFlags(preference, effectiveMode)` forces it `false` whenever the preference is `auto` — even if hardware detection lands on `full` — so a fresh visitor always gets still, readable, clickable cards. It turns on only when someone explicitly picks `full` (or a `random` roll includes it) *and* `prefers-reduced-motion` is not set (`isCardMotionEnabled`). Gate any new moving-card effect the same way:
+- React: `useCardMotion()` (`hooks/useCardMotion.ts`).
+- Pure CSS: `usePerformanceMode` sets `html[data-card-motion="on" | "off"]`; `App.base.css` cancels the Tailwind `hover:-translate-y-*` lifts unless it is `on`, and only applies the `.card-3d:hover` lift under `[data-card-motion="on"]`.
 
 **Dense Layout Effect Gating**:
 - In `dense` catalog mode, heavy DOM/canvas overhead (`card3d` command table tilt perspective and `ConstellationOverlay` tag network lines) is automatically suppressed unless the user is explicitly in `full` mode or has rolled those flags in `random` mode.
@@ -440,6 +444,7 @@ eventually cost.
 | `useBackgroundEffects` | Owns the refs + rAF loop for the parallax starfield, grid spotlight, and cursor-trail canvas |
 | `useBootSequence` | Boot log/scan-progress state machine, activity log, tactical click-ripple effects — the boot *screen* is bypassed by default (see below) but this hook still owns the activity log used elsewhere |
 | `useVoiceCommand` | Web Speech API wrapper for voice-driven theme/search/layout/lockdown commands |
+| `useCardMotion` | `true` only when card motion is opted into (explicit Full / Random roll) and reduced motion is off; gates the idle float, hover lift, sibling blur/dim and title scramble |
 | `useAudioWaveform` | Shared canvas waveform-drawing loop used by both `AudioVisualizer` components (see below) |
 
 ### Terminal, Omni Palette, and Map View
@@ -502,13 +507,20 @@ file under ~250 LOC:
 - `useCardHover.ts` — hover state + 700ms-delayed "deep focus" state + probe latency readout when build-time health data exists.
 - `useCardMedia.ts` — image load/error state + the scroll-triggered decrypt IntersectionObserver.
 - `useFavoriteBurst.ts` / `CardFavoriteBurst.tsx` — the favorite-toggle particle animation.
-- `CardMedia.tsx`, `CardTagList.tsx`, `CardTechBadges.tsx`, `ComplexityMeter.tsx`, `CardFavoriteButton.tsx`, `CardCopyLinkButton.tsx` — presentational pieces shared across layout variants (each takes a `variant` prop for per-layout styling differences).
+- `CardMedia.tsx`, `CardTagList.tsx`, `CardTechBadges.tsx`, `ComplexityMeter.tsx`, `CardFavoriteButton.tsx`, `CardCopyLinkButton.tsx`, `CardOpenButton.tsx` — presentational pieces shared across layout variants (each takes a `variant` prop for per-layout styling differences).
 - `highlightMatch.tsx`, `cardStyles.ts` — small shared helpers.
 
 Note: `isVisible` (from `useCardMedia`) is only ever driven to `true` while
 the grid layout is mounted, because only `CardGrid` attaches the shared
 `cardRef` to a DOM node for the `IntersectionObserver` to watch — this is
 pre-existing behavior, not a bug.
+
+#### Open link, pagination and accessibility notes
+- **Open link.** Every card layout except data mode carries `CardOpenButton`, a real `<a target="_blank" rel="noopener noreferrer">` straight to `project.url` (records a `project_launch` with source `card`). It sits above the card's full-size "View details" overlay, so clicking the card body still opens the Quick View while `Open` goes to the app. Keep it a direct child of the content column (no `pointer-events-auto` wrapper) so its margin doesn't become a dead zone over the overlay.
+- **One page.** `getItemsPerPage` returns `ALL_ON_ONE_PAGE` for `dense`, `grid`, `matrix` and `list` (map/constellation keep their cap of 100), so `Pagination` renders nothing for the card layouts. The pager component and `handlePageChange` are unchanged.
+- **Skip link.** `App.tsx` renders `<a class="skip-link" href="#main-content">` first; `MainContent`'s `<main id="main-content" tabIndex={-1}>` is the target. It uses its own `.skip-link` rule (App.retro.css), not Tailwind's `sr-only focus:not-sr-only`, because the project's unlayered `.sr-only` would beat that utility and the link would never appear.
+- **Diagnostics back face.** `CardGridBack` is a labelled `role="group"`; the raw JSON `<pre>` and the simulated ALLOCATION/CPU_LOAD/ENCRYPTION readout are `aria-hidden` (decorative, not real measurements). Only the real changelog line stays exposed.
+- **Shortcut hints.** `lib/platform.ts#shortcutModifierLabel()` returns `⌘` on Apple platforms and `Ctrl` elsewhere (`SidebarSearch`, `ShortcutCheatsheet`). The handler already accepts either key.
 
 #### Clocks
 `components/Clock.tsx` is the single implementation behind both header

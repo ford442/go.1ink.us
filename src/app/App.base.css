@@ -41,14 +41,32 @@
 }
 
 .card-3d:hover {
-  /* JS handles transform rotation, but we keep the initial lift/scale for non-JS or initial state */
-  transform: translateY(-10px) scale(1.02);
   background: rgba(255, 255, 255, 0.07);
   border-color: rgba(255, 255, 255, 0.2);
   box-shadow: 
     0 20px 40px -12px rgba(0, 0, 0, 0.5),
     0 0 20px rgba(59, 130, 246, 0.2),
     0 0 40px rgba(147, 51, 234, 0.15);
+}
+
+/*
+ * Card motion is opt-in (explicit Full / a Random roll) and never under
+ * prefers-reduced-motion: usePerformanceMode sets html[data-card-motion].
+ * Without "on", hovering must not move the card out from under the cursor, so
+ * the lift/scale below only exists when motion is on, and the Tailwind
+ * `hover:-translate-y-*` lifts in components/Card/cardStyles.ts are cancelled.
+ * (Idle float, sibling blur and the title scramble are gated in React via
+ * hooks/useCardMotion.) These rules are unlayered, so they beat Tailwind utilities.
+ */
+html[data-card-motion="on"] .card-3d:hover {
+  /* JS tilt overrides this inline; kept for the initial state before the first mousemove */
+  transform: translateY(-10px) scale(1.02);
+}
+
+html:not([data-card-motion="on"]) :is(.perspective-container, .card-focusable):hover {
+  translate: none;
+  scale: none;
+  transform: none;
 }
 
 /* Floating Animation */

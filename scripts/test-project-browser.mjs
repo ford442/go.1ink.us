@@ -6,6 +6,7 @@ import {
   computeSuggestedTags,
   deriveActiveCategories,
   enhanceProjects,
+  ALL_ON_ONE_PAGE,
   getItemsPerPage,
   matchSearchQuery,
   paginate,
@@ -156,6 +157,18 @@ describe('pagination', () => {
     assert.deepEqual(paginate([1, 2], 1, 0), []);
   });
   it('maps every display mode to its production page size', () => {
-    assert.deepEqual(['dense', 'grid', 'list', 'matrix', 'map', 'constellation'].map(getItemsPerPage), [24, 6, 8, 10, 100, 100]);
+    assert.deepEqual(
+      ['dense', 'grid', 'list', 'matrix', 'map', 'constellation'].map(getItemsPerPage),
+      [ALL_ON_ONE_PAGE, ALL_ON_ONE_PAGE, ALL_ON_ONE_PAGE, ALL_ON_ONE_PAGE, 100, 100],
+    );
+  });
+  it('shows the whole catalog on a single page in every card layout', () => {
+    const catalog = Array.from({ length: 250 }, (_, i) => i + 1);
+    for (const mode of ['dense', 'grid', 'list', 'matrix']) {
+      const size = getItemsPerPage(mode);
+      assert.equal(Math.ceil(catalog.length / size), 1, `${mode} should be one page`);
+      assert.deepEqual(paginate(catalog, 1, size), catalog, `${mode} page 1 should hold everything`);
+      assert.deepEqual(paginate(catalog, 2, size), [], `${mode} has no page 2`);
+    }
   });
 });

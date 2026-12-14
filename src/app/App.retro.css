@@ -250,6 +250,32 @@
   }
 }
 
+/* Skip-to-content link: off-screen until it receives keyboard focus. */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10000;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  background: #0b1220;
+  color: #fff;
+  border: 2px solid rgba(var(--rgb-accent-400), 1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 @media (forced-colors: active) {
   :focus-visible {
     outline: 2px solid CanvasText !important;

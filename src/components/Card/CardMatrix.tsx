@@ -8,6 +8,7 @@ import CardTagList from './CardTagList';
 import ComplexityMeter from './ComplexityMeter';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
+import CardOpenButton from './CardOpenButton';
 import highlightMatch from './highlightMatch';
 import type { Project } from '../../types';
 import type { CardInteractionProps, CardActionProps, CardTagInteractionProps, CardSearchProps } from './cardTypes';
@@ -157,6 +158,7 @@ export default function CardMatrix({
 
         {/* Actions */}
         <div className="flex items-center gap-1.5 z-20 pointer-events-auto shrink-0 pr-2 border-l border-white/5 pl-3">
+           <CardOpenButton variant="inline" project={project} />
            <CardFavoriteButton
              project={project}
              isFavorite={isFavorite}

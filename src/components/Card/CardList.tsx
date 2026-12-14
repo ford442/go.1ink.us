@@ -4,6 +4,7 @@ import { getCardWrapperClasses } from './cardStyles';
 import CardTagList from './CardTagList';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
+import CardOpenButton from './CardOpenButton';
 import highlightMatch from './highlightMatch';
 import type { MouseEvent } from 'react';
 import type { Project } from '../../types';
@@ -131,6 +132,7 @@ export default function CardList({
 
         {/* Actions */}
         <div className="flex items-center gap-2 shrink-0 pointer-events-auto ml-auto md:ml-0 pl-4 border-l border-white/5 z-20">
+           <CardOpenButton variant="inline" project={project} />
            <CardFavoriteButton
              project={project}
              isFavorite={isFavorite}

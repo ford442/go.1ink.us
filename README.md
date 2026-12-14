@@ -156,7 +156,8 @@ The dashboard targets **keyboard-only** use and screen-reader compatibility:
 | Toasts | `aria-live` region + screen-reader announcements |
 | Activity feed | `role="log"` with polite live updates |
 | Custom cursor | Disabled when `prefers-reduced-motion` or `forced-colors` is active |
-| Motion | Warp/glitch/idle screensaver respect reduced-motion; Lite perf mode disables heavy FX |
+| Skip link | First Tab stop is "Skip to content", which jumps to `main#main-content` |
+| Motion | Card tilt, idle float, hover lift, sibling blur and title scramble are off by default (opt in with Perf: Full) and never run under `prefers-reduced-motion`; warp/glitch/idle screensaver also respect reduced-motion; Lite perf mode disables heavy FX |
 
 Press **`?`** in-app for the full keyboard map (also documented below).
 

@@ -197,7 +197,7 @@ export function getPerformanceFlags(mode: Exclude<PerformanceMode, 'auto'>): Per
         scrollVelocity: false,
         filmGrain: false,
         radarHud: false,
-        card3d: true,
+        card3d: false,
         floatingDebris: false,
         ambientOrbs: false,
         constellation3d: true,
@@ -221,6 +221,25 @@ export function getPerformanceFlags(mode: Exclude<PerformanceMode, 'auto'>): Per
         constellation3d: false,
       };
   }
+}
+
+/**
+ * Flags for the user's preference + the mode it resolved to. Card motion
+ * (`card3d`) is opt-in: `auto` never enables it, even when hardware detection
+ * lands on `full`, so a fresh visitor always gets calm, readable, clickable
+ * cards. Picking Full (or rolling it in Random) is the explicit opt-in.
+ */
+export function resolvePerformanceFlags(
+  preference: PerformanceMode,
+  effectiveMode: Exclude<PerformanceMode, 'auto'>
+): PerformanceFlags {
+  const flags = getPerformanceFlags(effectiveMode);
+  return preference === 'auto' ? { ...flags, card3d: false } : flags;
+}
+
+/** Whether cards may move at all (tilt, float, lift, blur/dim, title scramble). */
+export function isCardMotionEnabled(flags: PerformanceFlags, prefersReducedMotion: boolean): boolean {
+  return flags.card3d && !prefersReducedMotion;
 }
 
 export function performanceModeLabel(mode: PerformanceMode | Exclude<PerformanceMode, 'auto'>): string {

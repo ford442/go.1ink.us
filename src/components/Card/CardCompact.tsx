@@ -5,6 +5,7 @@ import CardMedia from './CardMedia';
 import CardTagList from './CardTagList';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
+import CardOpenButton from './CardOpenButton';
 import { ProjectConnectivityBadge } from '../ProjectMetaBadges';
 import highlightMatch from './highlightMatch';
 import type { Project } from '../../types';
@@ -142,16 +143,19 @@ export default function CardCompact({
             </p>
           </div>
 
-          {/* Tags */}
-          <CardTagList
-            variant="compact"
-            tags={project.tags}
-            highlightedTags={highlightedTags}
-            onTagClick={onTagClick}
-            onHoverTag={onHoverTag}
-            searchQuery={searchQuery}
-            regex={regex}
-          />
+          {/* Tags + direct Open link, kept as one bottom-aligned block */}
+          <div className="flex flex-col">
+            <CardTagList
+              variant="compact"
+              tags={project.tags}
+              highlightedTags={highlightedTags}
+              onTagClick={onTagClick}
+              onHoverTag={onHoverTag}
+              searchQuery={searchQuery}
+              regex={regex}
+            />
+            <CardOpenButton variant="compact" project={project} />
+          </div>
         </div>
       </div>
     </div>
