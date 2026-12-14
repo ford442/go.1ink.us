@@ -67,9 +67,9 @@ export default function MainContent() {
   const enableConstellationOverlay = !isMapMode && flags.constellation3d && (!isDenseLayout || allowDenseHeavyFx);
 
   return (
-    <>
+    <div className="flex-1 w-full min-w-0 flex flex-col">
       {/* MAIN GRID */}
-      <main id="main-content" tabIndex={-1} className="flex-1 w-full min-w-0 relative z-0 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="w-full min-w-0 relative z-0 focus:outline-none">
         {/* ARIA Live Region for Screen Readers */}
         <div className="sr-only" aria-live="polite" aria-atomic="true">
           Showing {filteredProjects.length} projects. Active filters: {activeFilters.length === 0 ? 'All' : activeFilters.join(', ')}.
@@ -213,6 +213,6 @@ export default function MainContent() {
           pictureClassName="block"
         />
       </footer>
-    </>
+    </div>
   );
 }

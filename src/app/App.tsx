@@ -262,7 +262,7 @@ function App() {
         {!isCinematicMode && <CommandHeader />}
         <BackgroundElements />
         {performance.flags.filmGrain && <div className="film-grain" aria-hidden="true" />}
-        <div className={`container mx-auto px-4 pb-12 relative z-10 transition-all duration-500 ${isCinematicMode ? 'pt-4' : 'pt-20'}`}>
+        <div className={`w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 relative z-10 transition-all duration-500 ${isCinematicMode ? 'pt-4' : 'pt-[calc(var(--command-header-h,3.5rem)+1.5rem)]'}`}>
           {!isCinematicMode && (
             <header className="text-center mb-12 flex justify-center">
               <div className="relative">
@@ -271,7 +271,7 @@ function App() {
               </div>
             </header>
           )}
-          <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row gap-6 lg:gap-8 xl:gap-8 animate-fade-in relative" style={{ animationDelay: '0.2s' }}>
+          <div className="max-w-[1800px] mx-auto flex flex-col lg:flex-row gap-6 lg:gap-8 xl:gap-8 animate-fade-in relative" style={{ animationDelay: '0.2s' }}>
             {!isCinematicMode && <Sidebar />}
             <MainContent />
             {!isCinematicMode && (

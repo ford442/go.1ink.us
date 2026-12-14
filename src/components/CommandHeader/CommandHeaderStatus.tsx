@@ -25,7 +25,7 @@ interface CommandHeaderStatusProps {
 
 export function CommandHeaderStatusChips({ isOnline, systemStats, isGodMode, totalProjects, netLabel }: CommandHeaderStatusProps) {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <div className="flex items-center gap-2">
         <div className={`w-2 h-2 rounded-full ${!isOnline ? 'bg-amber-400' : systemStats.liveNodes === systemStats.totalNodes ? 'bg-green-400' : systemStats.liveNodes > 0 ? 'bg-amber-400' : 'bg-gray-400'} animate-pulse shadow-[0_0_8px_rgba(74,222,128,0.8)]`} />
         <span className={`${!isOnline ? 'text-amber-300' : systemStats.liveNodes === systemStats.totalNodes ? 'text-green-400' : systemStats.liveNodes > 0 ? 'text-amber-400' : 'text-gray-400'} tracking-wider font-bold`}>

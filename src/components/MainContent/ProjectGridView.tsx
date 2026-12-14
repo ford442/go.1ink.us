@@ -106,9 +106,9 @@ export default function ProjectGridView({
       ref={gridRef}
       className={`transition-all duration-300 ease-out relative z-10 will-change-transform ${isGlitching ? 'animate-layout-glitch' : ''} ${
         displayMode === 'dense'
-          ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 md:gap-4.5 opacity-100'
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] auto-rows-fr gap-3.5 md:gap-4.5 opacity-100'
           : displayMode === 'grid'
-          ? 'columns-1 md:columns-2 lg:columns-2 xl:columns-3 gap-6 md:gap-8 opacity-100'
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] auto-rows-fr gap-6 md:gap-8 opacity-100'
           : displayMode === 'list'
           ? 'flex flex-col gap-3 opacity-100'
           : 'grid grid-cols-1 gap-6 md:gap-8 opacity-100'
@@ -122,10 +122,10 @@ export default function ProjectGridView({
       {paginatedProjects.map((project, index) => (
         <div
           key={project.id}
-          className={`animate-card-enter ${wrapperMotionClass} ${displayMode === 'grid' ? 'break-inside-avoid inline-block w-full mb-6 md:mb-8' : ''} ${
+          className={`animate-card-enter ${wrapperMotionClass} ${displayMode === 'grid' || displayMode === 'dense' ? 'h-full [&>*]:h-full' : ''} ${
             // Skip layout/paint for rows below the fold. Restricted to the two
-            // linear layouts — the `grid` mode is CSS multi-column masonry,
-            // where skipping an item's layout would reflow the whole column.
+            // linear layouts — `grid` uses a 3D preserve-3d context where
+            // content-visibility would flatten the card.
             displayMode === 'dense' || displayMode === 'list' ? 'card-offscreen-skip' : ''
           } ${
             // Sibling blur/dim is card motion: it blurs the very card you are

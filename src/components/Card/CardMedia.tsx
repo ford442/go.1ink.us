@@ -51,7 +51,7 @@ export default function CardMedia({
                   setImageError?.(true);
                   setImageLoaded(true);
                 }}
-                className={`w-full h-full object-cover transition-all duration-700 ${imageLoaded ? 'opacity-80 blur-0 scale-100' : 'opacity-0 blur-sm scale-105'} group-hover:opacity-100`}
+                className={`w-full h-full object-cover transition-all duration-700 ${imageLoaded ? 'opacity-90 brightness-125 blur-0 scale-100' : 'opacity-0 blur-sm scale-105'} group-hover:opacity-100`}
                 pictureClassName="block w-full h-full"
                 style={{ viewTransitionName: isSelected ? 'none' : `project-image-${project.id}` }}
               />
@@ -84,7 +84,7 @@ export default function CardMedia({
       );
     }
     return (
-      <div className="h-28 sm:h-32 overflow-hidden rounded-t-xl relative border-b border-white/5 shrink-0 bg-black/40">
+      <div className="h-28 sm:h-32 overflow-hidden rounded-t-xl relative border-b border-white/15 shrink-0 bg-slate-800/60">
         {!imageLoaded && !imageError && (
           <div className="absolute inset-0 flex items-center justify-center tinted-glass z-10 overflow-hidden">
             <div className="w-1.5 h-1.5 bg-accent-400 animate-pulse shadow-[0_0_8px_rgba(var(--rgb-accent-400),0.8)]"></div>
@@ -100,11 +100,13 @@ export default function CardMedia({
             setImageError?.(true);
             setImageLoaded?.(true);
           }}
-          className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${imageLoaded ? 'opacity-90 blur-0' : 'opacity-0 blur-sm'} group-hover:opacity-100`}
+          className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${imageLoaded ? 'opacity-100 brightness-125 contrast-105 blur-0' : 'opacity-0 blur-sm'} group-hover:opacity-100`}
           pictureClassName="block w-full h-full"
           style={{ viewTransitionName: isSelected ? 'none' : `project-image-${project.id}` }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-30 transition-opacity pointer-events-none"></div>
+        {/* Title chip so dark thumbnails stay distinguishable at a glance. */}
+      <span aria-hidden="true" className="absolute left-2 bottom-2 z-20 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-mono text-gray-100 ring-1 ring-white/15 pointer-events-none">{project.icon} {project.title}</span>
       </div>
     );
   }
@@ -119,7 +121,7 @@ export default function CardMedia({
   }
 
   return (
-    <div className="h-48 overflow-hidden rounded-t-xl relative border-b border-white/5 shrink-0 bg-black/40" style={{ transform: 'translateZ(30px)' }}>
+    <div className="h-48 overflow-hidden rounded-t-xl relative border-b border-white/15 shrink-0 bg-slate-800/60" style={{ transform: 'translateZ(30px)' }}>
       {!imageLoaded && (
         <div className="absolute inset-0 flex flex-col items-center justify-center tinted-glass shifting-glass z-10 overflow-hidden">
           <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(to right, rgba(var(--rgb-accent-400), 0.3) 1px, transparent 1px), linear-gradient(to bottom, rgba(var(--rgb-accent-400), 0.3) 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
@@ -147,6 +149,8 @@ export default function CardMedia({
         pictureClassName="block w-full h-full"
         style={{ viewTransitionName: isSelected ? 'none' : `project-image-${project.id}` }}
       />
+      {/* Title chip so dark thumbnails stay distinguishable at a glance. */}
+      <span aria-hidden="true" className="absolute left-2 bottom-2 z-20 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-mono text-gray-100 ring-1 ring-white/15 pointer-events-none">{project.icon} {project.title}</span>
       {/* 🌌 CURATOR FEATURE: RGB Glitch Split Hover Effect */}
       <ProjectImage
         imagePath={project.image}
