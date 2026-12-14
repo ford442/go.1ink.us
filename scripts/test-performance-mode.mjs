@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   detectPerformanceMode,
   getPerformanceFlags,
+  isCardMotionEnabled,
   parsePerformanceMode,
   performanceModeLabel,
   resolveEffectiveMode,
+  resolvePerformanceFlags,
 } from '../src/lib/performanceMode.ts';
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -55,5 +57,38 @@ describe('performanceMode flags', () => {
     assert.equal(flags.warpTransition, true);
     assert.equal(flags.cursorTrail, false);
     assert.equal(flags.constellation3d, true);
+  });
+});
+
+describe('card motion is opt-in', () => {
+  it('is off in Balanced and Lite, on only in Full', () => {
+    assert.equal(getPerformanceFlags('balanced').card3d, false);
+    assert.equal(getPerformanceFlags('lite').card3d, false);
+    assert.equal(getPerformanceFlags('full').card3d, true);
+  });
+  it('never turns on from auto, even when detection resolves to Full', () => {
+    setBrowser({ cores: 16, memory: 16 });
+    const effective = resolveEffectiveMode('auto', false);
+    assert.equal(effective, 'full');
+    const flags = resolvePerformanceFlags('auto', effective);
+    assert.equal(flags.card3d, false);
+    // ...but the rest of Full is untouched by the card-motion carve-out.
+    assert.equal(flags.starfield, true);
+    assert.equal(flags.particleNetwork, true);
+  });
+  it('turns on when the user explicitly picks Full', () => {
+    assert.equal(resolvePerformanceFlags('full', 'full').card3d, true);
+  });
+  it('stays off for an explicit Balanced or Lite preference', () => {
+    assert.equal(resolvePerformanceFlags('balanced', 'balanced').card3d, false);
+    assert.equal(resolvePerformanceFlags('lite', 'lite').card3d, false);
+  });
+  it('stays off under reduced motion even if an explicit Full was saved', () => {
+    const effective = resolveEffectiveMode('full', true);
+    assert.equal(effective, 'lite');
+    const flags = resolvePerformanceFlags('full', effective);
+    assert.equal(flags.card3d, false);
+    assert.equal(isCardMotionEnabled(getPerformanceFlags('full'), true), false);
+    assert.equal(isCardMotionEnabled(getPerformanceFlags('full'), false), true);
   });
 });

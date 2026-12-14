@@ -76,6 +76,10 @@ export interface PerformanceFlags {
   scrollVelocity: boolean;
   filmGrain: boolean;
   radarHud: boolean;
+  /**
+   * Card motion: tilt, idle float, hover lift, sibling blur/dim and the title
+   * scramble. Opt-in only (explicit Full, or a Random roll); `auto` never sets it.
+   */
   card3d: boolean;
   floatingDebris: boolean;
   ambientOrbs: boolean;

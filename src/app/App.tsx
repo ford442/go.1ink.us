@@ -256,6 +256,7 @@ function App() {
       </Suspense>
       <div className={`min-h-screen bg-gradient-to-br from-gray-950 via-indigo-950 to-slate-950 relative overflow-hidden font-sans ${isCrtEnabled ? 'crt-flicker' : ''}`}>
         {isCrtEnabled && <><div className="crt-scanlines pointer-events-none fixed inset-0 z-[9999] mix-blend-overlay" /><div className="crt-vignette pointer-events-none fixed inset-0 z-[9998]" /></>}
+        <a href="#main-content" className="skip-link">Skip to content</a>
         <Suspense fallback={null}><CustomCursor /></Suspense>
         <BootScreen />
         {!isCinematicMode && <CommandHeader />}

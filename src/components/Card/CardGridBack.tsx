@@ -34,6 +34,8 @@ export default function CardGridBack({ project, isFlipped, onClose }: CardGridBa
     <div
       className={`${backShellClass} pointer-events-auto`}
       style={backFaceStyle}
+      role="group"
+      aria-label={`Diagnostics for ${project.title}`}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between p-3 border-b border-accent-500/30 bg-accent-900/30">
@@ -55,21 +57,32 @@ export default function CardGridBack({ project, isFlipped, onClose }: CardGridBa
         </button>
       </div>
 
-      <div className="p-4 flex-1 overflow-y-auto scrollbar-hide" tabIndex={0}>
-        <pre className="text-[10px] sm:text-xs font-mono text-accent-100/80 whitespace-pre-wrap break-all">
+      {/*
+        The raw JSON dump and the simulated readout are visual flavor: read aloud
+        they are a wall of noise (and the metrics are not real measurements), so
+        they are aria-hidden. Only the real changelog line stays exposed. The
+        scroller is still focusable so keyboard users can scroll the payload.
+      */}
+      <div
+        className="p-4 flex-1 overflow-y-auto scrollbar-hide"
+        tabIndex={0}
+        role="region"
+        aria-label="Raw record and simulated diagnostics (visual only)"
+      >
+        <pre aria-hidden="true" className="text-[10px] sm:text-xs font-mono text-accent-100/80 whitespace-pre-wrap break-all">
           <span className="text-pink-400">const</span> <span className="text-blue-300">target_payload</span> = {JSON.stringify(project, null, 2)}
         </pre>
 
         <div className="mt-6 pt-4 border-t border-white/10 text-[10px] font-mono text-gray-400">
-          <div>&gt; ALLOCATION: {Math.floor((project.id * 17.3) % 500) + 100} MB</div>
-          <div>&gt; CPU_LOAD: {((project.id * 3.14) % 5).toFixed(2)}%</div>
-          <div>&gt; ENCRYPTION: SHA-256 (VALID)</div>
+          <div aria-hidden="true">&gt; ALLOCATION: {Math.floor((project.id * 17.3) % 500) + 100} MB</div>
+          <div aria-hidden="true">&gt; CPU_LOAD: {((project.id * 3.14) % 5).toFixed(2)}%</div>
+          <div aria-hidden="true">&gt; ENCRYPTION: SHA-256 (VALID)</div>
           {project.changelog && (
             <div className="mt-2 text-accent-300">
               <span className="text-accent-400 font-bold">&gt; LATEST_PATCH:</span> {project.changelog}
             </div>
           )}
-          <div className="mt-2 text-accent-400/70 animate-pulse">AWAITING FURTHER COMMANDS_</div>
+          <div aria-hidden="true" className="mt-2 text-accent-400/70 animate-pulse">AWAITING FURTHER COMMANDS_</div>
         </div>
       </div>
 

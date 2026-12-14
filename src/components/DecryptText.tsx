@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import type { ReactNode } from 'react';
+import useCardMotion from '../hooks/useCardMotion';
+import highlightMatch from './Card/highlightMatch';
 
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*';
 
@@ -11,24 +12,15 @@ interface DecryptTextProps {
   regex?: RegExp | null;
 }
 
-// Helper to highlight matching text
-const highlightMatch = (text: string, query: string, regex: RegExp | null | undefined): ReactNode => {
-  if (!query || !text || !regex) return text;
-
-  const parts = text.split(regex);
-  return parts.map((part, i) =>
-    part.toLowerCase() === query.toLowerCase() ? (
-      <span key={i} className="bg-accent-500/30 text-accent-200 rounded px-0.5 shadow-[0_0_8px_rgba(var(--rgb-accent-400),0.2)] font-semibold">{part}</span>
-    ) : part
-  );
-};
-
 const DecryptText = ({ text, isHovered, isVisible, searchQuery, regex }: DecryptTextProps) => {
   const [scrambled, setScrambled] = useState<string | null>(null);
+  // Scrambled glyphs are unreadable (and read aloud by screen readers), so the
+  // effect is opt-in: titles stay plain text unless card motion is enabled.
+  const motion = useCardMotion();
 
   useEffect(() => {
     // If there's an active search query, skip the scramble to preserve highlight functionality seamlessly
-    if (searchQuery || (!isHovered && !isVisible)) {
+    if (!motion || searchQuery || (!isHovered && !isVisible)) {
       // Avoid sync setState warning: just return, rendering handles fallback.
       return;
     }
@@ -55,9 +47,9 @@ const DecryptText = ({ text, isHovered, isVisible, searchQuery, regex }: Decrypt
       clearInterval(interval);
       setScrambled(null);
     };
-  }, [isHovered, isVisible, text, searchQuery]);
+  }, [motion, isHovered, isVisible, text, searchQuery]);
 
-  return <span>{searchQuery ? highlightMatch(text, searchQuery, regex) : (!(isHovered || isVisible) ? text : (scrambled || text))}</span>;
+  return <span>{searchQuery ? highlightMatch(text, searchQuery, regex) : (!motion || !(isHovered || isVisible) ? text : (scrambled || text))}</span>;
 };
 
 export default DecryptText;

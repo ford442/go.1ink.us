@@ -3,9 +3,10 @@ import usePersistedState from './usePersistedState';
 import usePrefersReducedMotion from './usePrefersReducedMotion';
 import {
   PERF_STORAGE_KEY,
-  getPerformanceFlags,
+  isCardMotionEnabled,
   parsePerformanceMode,
   resolveEffectiveMode,
+  resolvePerformanceFlags,
   rerollRandomFlags,
 } from '../lib/performanceMode';
 import type { PerformanceMode } from '../types';
@@ -32,10 +33,12 @@ export default function usePerformanceMode() {
   const [rerollNonce, setRerollNonce] = useState(0);
 
   const flags = useMemo(
-    () => getPerformanceFlags(effectiveMode),
+    () => resolvePerformanceFlags(performanceMode, effectiveMode),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveMode, rerollNonce]
+    [performanceMode, effectiveMode, rerollNonce]
   );
+
+  const cardMotion = isCardMotionEnabled(flags, prefersReducedMotion);
 
   const rerollPerformance = useCallback(() => {
     rerollRandomFlags();
@@ -51,6 +54,12 @@ export default function usePerformanceMode() {
       document.documentElement.dataset.perfPref = performanceMode;
     }
   }, [effectiveMode, performanceMode]);
+
+  // Lets pure-CSS hover lifts (Tailwind `hover:-translate-y-*` in cardStyles)
+  // stay still unless card motion is on. Absent/`off` is the calm default.
+  useEffect(() => {
+    document.documentElement.dataset.cardMotion = cardMotion ? 'on' : 'off';
+  }, [cardMotion]);
 
   return {
     performanceMode,

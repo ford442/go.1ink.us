@@ -2,13 +2,21 @@ import { CATEGORIES, CATEGORY_SETS, TAG_TO_CATEGORIES } from '../constants';
 import { scoreCatalog } from './search';
 import type { Category, DisplayMode, EnhancedProject, Project, SortOption } from '../types';
 
+/**
+ * Page size meaning "everything on one page". Card layouts used to split the
+ * catalog (grid showed 6 at a time), which hid most of the hub behind a pager.
+ * A finite integer keeps `paginate()`'s validation and `Math.ceil` page maths
+ * working; any realistic catalog is always a single page.
+ */
+export const ALL_ON_ONE_PAGE = Number.MAX_SAFE_INTEGER;
+
 const ITEMS_PER_PAGE: Partial<Record<DisplayMode, number>> = {
-  dense: 24,
-  grid: 6,
+  dense: ALL_ON_ONE_PAGE,
+  grid: ALL_ON_ONE_PAGE,
+  matrix: ALL_ON_ONE_PAGE,
+  list: ALL_ON_ONE_PAGE,
   map: 100,
   constellation: 100,
-  matrix: 10,
-  list: 8,
 };
 
 export interface ProjectCounts {

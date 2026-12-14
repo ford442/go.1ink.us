@@ -10,6 +10,7 @@ import './test-loadout-codec.mjs';
 import './test-loadout-share.mjs';
 import './test-mission-control.mjs';
 import './test-orbital-ops.mjs';
+import './test-platform.mjs';
 import './test-performance-mode.mjs';
 import './test-project-health.mjs';
 import './test-project-browser.mjs';

@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import soundSystem from '../../lib/SoundSystem';
+import { shortcutModifierLabel } from '../../lib/platform';
 import type { SortOption } from '../../types';
 
 interface SidebarSearchProps {
@@ -97,7 +98,7 @@ export default function SidebarSearch({
                 </>
               ) : (
                 <div className="hidden md:flex items-center space-x-1 text-gray-500 text-xs border border-white/10 rounded px-2 py-1">
-                  <span className="text-xs">⌘</span>
+                  <span className="text-xs">{shortcutModifierLabel()}</span>
                   <span>K</span>
                 </div>
               )}

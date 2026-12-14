@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useFocusTrap from '../hooks/useFocusTrap';
+import { shortcutModifierLabel } from '../lib/platform';
 
 interface ShortcutCheatsheetProps {
   isOpen: boolean;
@@ -28,7 +29,7 @@ const ShortcutCheatsheet = ({ isOpen, onClose }: ShortcutCheatsheetProps) => {
   const shortcuts = [
     { key: '?', description: 'Toggle this keyboard map' },
     { key: '/', description: 'Focus project search' },
-    { key: 'Ctrl + K', description: 'Open Omni command palette (perf, layout, theme)' },
+    { key: `${shortcutModifierLabel()} + K`, description: 'Open Omni command palette (perf, layout, theme)' },
     { key: '`', description: 'Toggle terminal bar (type "perf" or "help")' },
     { key: 'L', description: 'Cycle layout (dense → grid → matrix → list → map → constellation)' },
     { key: 'Alt (hold)', description: 'Data mode — raw JSON on cards' },

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useCardMotion from '../../hooks/useCardMotion';
 import { getCardWrapperClasses } from './cardStyles';
 import CardGridFront from './CardGridFront';
 import CardGridBack from './CardGridBack';
@@ -62,6 +63,7 @@ export default function CardGrid({
   complexityScore
 }: CardGridProps) {
   const [isFlipped, setIsFlipped] = useState(false);
+  const motion = useCardMotion();
 
   return (
     <div
@@ -83,7 +85,7 @@ export default function CardGrid({
     >
       <div
         ref={cardRef}
-        className="glass-card card-3d block rounded-xl flex flex-col h-full relative group will-change-transform animate-float-idle cursor-pointer"
+        className={`glass-card card-3d block rounded-xl flex flex-col h-full relative group cursor-pointer ${motion ? 'will-change-transform animate-float-idle' : ''}`}
       >
         <div
           className="relative w-full h-full transition-transform duration-700 pointer-events-none rounded-xl"

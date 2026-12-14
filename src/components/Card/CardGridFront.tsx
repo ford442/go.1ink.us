@@ -1,4 +1,5 @@
 import DecryptText from '../DecryptText';
+import useCardMotion from '../../hooks/useCardMotion';
 import soundSystem from '../../lib/SoundSystem';
 import CardMedia from './CardMedia';
 import CardTechBadges from './CardTechBadges';
@@ -6,6 +7,7 @@ import CardTagList from './CardTagList';
 import ComplexityMeter from './ComplexityMeter';
 import CardFavoriteButton from './CardFavoriteButton';
 import CardCopyLinkButton from './CardCopyLinkButton';
+import CardOpenButton from './CardOpenButton';
 import { CardGridEffectsTop, CardGridEffectsOverlay } from './CardGridEffects';
 import ProjectMetaBadges, { ProjectBuildLinks, ProjectConnectivityBadge, ProjectRequirementsBadge } from '../ProjectMetaBadges';
 import highlightMatch from './highlightMatch';
@@ -62,8 +64,9 @@ export default function CardGridFront({
   onFocus,
   onCardKeyDown,
 }: CardGridFrontProps) {
+  const motion = useCardMotion();
   return (
-    <div className={`relative h-full flex flex-col rounded-xl overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] ${isFlipped ? 'pointer-events-none' : 'pointer-events-auto'} ${isHoverDelayed ? '-translate-y-3 shadow-[0_20px_40px_-10px_rgba(var(--rgb-accent-400),0.5)]' : ''}`} style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
+    <div className={`relative h-full flex flex-col rounded-xl overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] ${isFlipped ? 'pointer-events-none' : 'pointer-events-auto'} ${isHoverDelayed ? `${motion ? '-translate-y-3 ' : ''}shadow-[0_20px_40px_-10px_rgba(var(--rgb-accent-400),0.5)]` : ''}`} style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
 
       {!isFlipped && (
         <button
@@ -218,6 +221,8 @@ export default function CardGridFront({
             searchQuery={searchQuery}
             regex={regex}
           />
+
+          <CardOpenButton variant="grid" project={project} />
         </div>
       </div>
       {/* Flip Diagnostics Button */}
