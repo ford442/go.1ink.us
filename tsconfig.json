@@ -22,6 +22,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "*.config.ts", "e2e"],
+  "include": ["src", "*.config.ts", "e2e", "vite-plugins"],
   "exclude": ["node_modules", "dist"]
 }

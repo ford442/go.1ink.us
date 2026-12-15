@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { noscriptCatalog } from './vite-plugins/noscriptCatalog'
 
 // Build pipeline: Vite 7 + Rollup (see AGENTS.md). The JS app has no
 // compile_commands.json or CMake. The one native toolchain in the repo is the
@@ -20,6 +21,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    noscriptCatalog(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['vite.svg', 'pwa/**/*', 'images/**/*'],
