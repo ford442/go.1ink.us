@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://go.1ink.us/sitemap.xml

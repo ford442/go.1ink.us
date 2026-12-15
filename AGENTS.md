@@ -722,6 +722,10 @@ export interface Project {
 }
 ```
 
+### SEO and no-JS fallback
+
+`index.html` carries the descriptive `<title>`, description, canonical, Open Graph and Twitter tags (static, edit them there). `public/robots.txt` and `public/sitemap.xml` are static too; the sitemap lists only `/` because every project lives on its own URL. The `<noscript>` catalog of apps is generated from `projects.json` by `vite-plugins/noscriptCatalog.ts` (dev and build), so crawlers and no-JS visitors see the apps with no catalog edits needed. It only touches `index.html`, so it costs nothing against the JS bundle budget. The social image is the 512px PWA icon because there is no 1200×630 PNG; add one and repoint `og:image`/`twitter:image` (and switch `twitter:card` to `summary_large_image`) if you want a larger card.
+
 ### Catalog reachability (build-time health)
 
 Reachability is **not** measured in the browser (zero impact on TTI). CI /
