@@ -6,11 +6,15 @@ import { useEffect, useRef } from 'react';
  * worker-backed `VisualBackend` layer (via `setRunning`), which already runs
  * its own frame loop off the main thread and only needs a play/pause signal
  * rather than `useAnimationLoop`'s per-frame callback.
+ *
+ * `threshold` is the fraction of the target that must be on screen to count as
+ * visible; the default 0 means any intersection at all.
  */
 export default function useVisibilityGate(
   target: React.RefObject<Element | null> | undefined,
   enabled: boolean,
   onChange: (visible: boolean) => void,
+  threshold = 0,
 ): void {
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -37,9 +41,9 @@ export default function useVisibilityGate(
       targetVisible = !element;
       if (element) {
         observer = new IntersectionObserver((entries) => {
-          targetVisible = entries.some((entry) => entry.isIntersecting);
+          targetVisible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= threshold);
           notify();
-        });
+        }, { threshold: threshold > 0 ? [0, threshold] : 0 });
         observer.observe(element);
       }
     }
@@ -51,5 +55,5 @@ export default function useVisibilityGate(
       observer?.disconnect();
       onChangeRef.current(false);
     };
-  }, [enabled, target]);
+  }, [enabled, target, threshold]);
 }

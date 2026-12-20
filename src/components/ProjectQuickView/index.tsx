@@ -8,6 +8,8 @@ import ProjectQuickViewMedia from './ProjectQuickViewMedia';
 import ProjectQuickViewEmbed from './ProjectQuickViewEmbed';
 import ProjectQuickViewHeader from './ProjectQuickViewHeader';
 import ProjectQuickViewRequirements from './ProjectQuickViewRequirements';
+import ProjectQuickViewVideo from './ProjectQuickViewVideo';
+import ProjectQuickViewGallery from './ProjectQuickViewGallery';
 import ProjectQuickViewRelated from './ProjectQuickViewRelated';
 import ProjectQuickViewChangelog from './ProjectQuickViewChangelog';
 import ProjectQuickViewActions from './ProjectQuickViewActions';
@@ -82,6 +84,10 @@ export default function ProjectQuickView() {
               <div>
                 <ProjectQuickViewHeader project={selectedProject} />
                 <ProjectQuickViewRequirements project={selectedProject} />
+                {selectedProject.video && (
+                  <ProjectQuickViewVideo key={selectedProject.id} project={selectedProject} video={selectedProject.video} />
+                )}
+                <ProjectQuickViewGallery project={selectedProject} />
                 <ProjectQuickViewRelated
                   project={selectedProject}
                   relatedProjects={relatedProjects}

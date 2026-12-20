@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { orbitValidationError, splitTle, tleChecksum } from '../src/lib/validateOrbit.ts';
+import { validateCatalog } from '../vite-plugins/catalog/validate.ts';
 import {
   findTrack,
   formatApproxClock,
@@ -132,9 +133,11 @@ describe('validateOrbit', () => {
     assert.equal(splitTle('one\ntwo\nthree\nfour'), null);
   });
 
-  it('the CI validator rejects a bad orbit payload in projects.json', () => {
-    const source = readFileSync(new URL('./validate-projects.mjs', import.meta.url), 'utf8');
-    assert.match(source, /orbitValidationError\(project\.orbit\)/);
+  it('the build-time catalog validator rejects a bad orbit payload in projects.json', () => {
+    const base = catalog.find((p) => p.orbit);
+    const bad = { ...base, relatedIds: [], orbit: { elements: { ...base.orbit.elements, eccentricity: 2 } } };
+    assert.match(validateCatalog([bad]).join('\n'), /orbit\.elements\.eccentricity must be in \[0, 1\)/);
+    assert.match(validateCatalog([{ ...base, relatedIds: [], orbit: { tle: 42 } }]).join('\n'), /orbit\.tle must be string/);
   });
 });
 

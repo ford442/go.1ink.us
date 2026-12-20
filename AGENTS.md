@@ -51,13 +51,13 @@ go.1ink.us/
 │   ├── EMSDK_VERSION          # Pinned Emscripten version (CI + build:wasm)
 │   ├── include/visual_core.h  # C API + draw-list ABI (mirrored in src/lib/visuals/wasm/visualCoreAbi.ts)
 │   └── src/*.cpp, *.h         # Particle network, starfield, matrix rain ports
-├── public/                    # Static assets, PWA icons, and project images
+├── public/                    # Static assets, PWA icons, project images, 1200×630 share images (images/og/), looping clips (videos/)
 ├── scripts/                   # Deployment, validation, build, and unit-test scripts
 ├── src/                       # Source code
 │   ├── main.tsx               # React entry point
 │   ├── app/                   # App composition and app-level styles
 │   ├── components/            # UI, card layouts, overlays, maps, and orbital panels
-│   ├── data/                  # Project catalog and health snapshot
+│   ├── data/                  # projects.json, project.schema.json (the schema), generated project.types.ts, health snapshot
 │   ├── effects/               # Canvas-based visual effects
 │   ├── ground/                # Ground-station and orbital calculations
 │   ├── hooks/                 # React state and behavior hooks
@@ -66,6 +66,10 @@ go.1ink.us/
 │   ├── constants.ts           # Single runtime + validation source for categories/tags
 │   └── types.ts               # Shared domain types (Project, Category, DisplayMode, …)
 └── vite-plugins/              # Vite build-time plugins
+    ├── catalog/               # Catalog pipeline: schema -> types emitter, Ajv validator, rules.ts, share-page + sitemap renderers
+    ├── projectSchema.ts       # Validates the catalog and keeps project.types.ts fresh (build fails / dev error overlay)
+    ├── projectPages.ts        # Emits /p/<slug>/index.html + sitemap.xml
+    └── noscriptCatalog.ts     # <noscript> app list in index.html
 ```
 
 ---
@@ -103,8 +107,15 @@ npm run build
 # Preview production build locally (strict port, host exposed)
 npm run preview
 
-# Regenerate WebP/AVIF assets from assets-source/
+# Regenerate WebP/AVIF assets (and 1200×630 share images in public/images/og/) from assets-source/
 npm run optimize-images
+
+# Validate the catalog: schema + catalog rules + files on disk, and that the generated types are fresh
+npm run validate:projects
+
+# Regenerate src/data/project.types.ts from src/data/project.schema.json (commit the result;
+# `npm run gen:schema -- --check` only reports staleness)
+npm run gen:schema
 
 # Refresh stale browserslist data (run periodically / in CI)
 npm run browserslist:update
@@ -145,7 +156,7 @@ after 60 days without repo activity.
 
 ### Bundle budget
 
-Production build enforces an **initial JS gzip budget of 132 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~131.0 KB with the committed health seed and ~131.1 KB once CI's snapshot carries a deploy date for every project: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That pushed it over the old 130 KB budget (raised to 131 KB); then per-project deploy dates in the bundled health snapshot, the `test-only` status, deploy-date ordering for "Recently Updated" and the `requires`/`testUrl` wrappers pushed a fully populated CI build ~50 B past 131 KB, so it was raised to 132 KB. Remember that **a populated CI snapshot is larger than the committed seed** — measure with every project's `lastModified` filled in, or the scheduled deploy can fail the budget check. Check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
+Production build enforces an **initial JS gzip budget of 132 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~130.8 KB with the committed health seed (~130.9 KB once CI's snapshot carries a deploy date for every project; the bundle was 131.9 KB before the runtime catalog validator moved to build time — see "Data Model", which is why there is ~1.2 KB of headroom again). History: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That pushed it over the old 130 KB budget (raised to 131 KB); then per-project deploy dates in the bundled health snapshot, the `test-only` status, deploy-date ordering for "Recently Updated" and the `requires`/`testUrl` wrappers pushed a fully populated CI build ~50 B past 131 KB, so it was raised to 132 KB. Remember that **a populated CI snapshot is larger than the committed seed** — measure with every project's `lastModified` filled in, or the scheduled deploy can fail the budget check. Check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
 
 | Chunk | Loads when |
 |-------|------------|
@@ -648,20 +659,50 @@ three run under `npm run test:unit`.
 ### Data Model
 
 Project records live in `src/data/projects.json` (editable without touching
-TypeScript) and are validated at load time by `src/data/projectData.ts` via
-`src/lib/validateProjects.ts`. Each project declares exactly one explicit
-`category` (a key of `CATEGORIES`); categories are never inferred from tags,
-which only drive the sidebar's tag sub-filters. Every tag must exist in `CATEGORIES`
-(`src/constants.ts`, the single runtime and validation source); invalid tags fail
-`npm run validate:projects` and CI.
+TypeScript). **The schema is the single definition of what a project is**:
+`src/data/project.schema.json` (JSON Schema 2020-12). Everything else derives
+from it:
 
-The optional `orbit`, `requires` and `testUrl` fields are the exception to
-runtime validation: `validateProjects.ts` runs in the entry bundle, which has
-no budget headroom, so they are checked by `scripts/validate-projects.mjs`
-(CI) via `src/lib/validateOrbit.ts` / `src/lib/validateProjectExtras.ts`. The
-lazy consumers tolerate a bad value (`lib/orbitalOps.ts` skips a failing orbit;
-the requirements badge falls back to the raw capability name), so CI is the
-gate — don't skip `npm run validate:projects`.
+| Output | How |
+|---|---|
+| `src/data/project.types.ts` (`Project`, `Category`, `ProjectStatus`, `Capability`, …; `src/types.ts` re-exports them) | Emitted by `vite-plugins/catalog/generateTypes.ts`. It is **committed** (CI runs `typecheck` before `build`) and carries an `@generated` header — never hand-edit it, run `npm run gen:schema`. `vite-plugins/projectSchema.ts` rewrites it in dev when the schema changes; the build and `npm run validate:projects` fail if it is stale |
+| Validation of `projects.json` | Ajv (a **devDependency, build-time only — nothing of it ships**) in `vite-plugins/catalog/validate.ts`, run by `projectSchema()` on every build and dev start (a failing catalog fails the build; in dev it raises the Vite error overlay) and by `npm run validate:projects` in CI. Errors are rewritten into plain sentences naming the project |
+| Share pages, sitemap, no-JS catalog | See "SEO and share pages" |
+
+The runtime does **no** validation: `projectData.ts` is `projectsJson as Project[]`,
+which is safe because the build refuses to emit a catalog that failed the schema.
+Dropping the old runtime validator (`validateProjects.ts`) freed ~1.1 KB of the
+entry bundle.
+
+**Where a rule goes.** *Shape* (types, required fields, enums, patterns, array
+bounds) belongs in the schema. Anything that needs **other records, files on
+disk, policy or physics** goes in `vite-plugins/catalog/rules.ts`: tags ⊆
+`CATEGORIES` (`src/constants.ts`, the single runtime and validation source),
+the embed-URL allowlist, `testUrl !== url`, unique ids / ranks / slugs,
+`relatedIds` that resolve and don't point at themselves, orbit ranges
+(`src/lib/validateOrbit.ts`, shared with the lazy Orbital Ops chunk), and — with
+`publicDir` set — that every referenced image/OG/gallery/video file exists and
+a clip fits `MAX_VIDEO_BYTES` (3 MiB). The type emitter understands only the
+keywords the schema uses and **throws on anything else**, and requires
+`additionalProperties: false` on every object, so a misspelt field is an error
+rather than silently ignored; add emitter support before using a new keyword.
+Each project declares exactly one explicit `category`; categories are never
+inferred from tags, which only drive the sidebar's tag sub-filters.
+
+Lazy consumers still tolerate a bad value (`lib/orbitalOps.ts` skips a failing
+orbit; the requirements badge falls back to the raw capability name), but the
+build is now the gate — don't bypass `projectSchema()`.
+
+**`slug`** (optional, `^[a-z0-9]+(-[a-z0-9]+)*$`) names the project's share page
+`/p/<slug>/`. Without it the slug is the title slugified (`vite-plugins/catalog/slug.ts`).
+Slugs must be unique. **Pin `slug` before renaming a project** — the slug is a
+published URL, and a title change would silently move it.
+
+**`gallery`** (1–12 `{ image, alt, caption? }`, `image` a `/name.png` source
+slug handled by `optimize-images` like the main screenshot) and **`video`**
+(`{ src: '/videos/<name>.webm', poster?, label }`, a muted looping clip ≤ 3 MiB,
+files in `public/videos/`) are shown only in Quick View (see "Quick View media").
+Both are optional and none of the current entries use them yet.
 
 **Status** is the catalog lifecycle, separate from reachability: `live` (stable),
 `beta` (public, still changing), `test-only` (exists only as a test build),
@@ -688,8 +729,16 @@ Quick View resolves `relatedIds` into in-hub navigation, exposes `repo` as a
 secure external source link, and renders `changelog` in a native accessible
 disclosure. The modal is lazy-loaded on first open.
 
+**Quick View media** (`components/ProjectQuickView/ProjectQuickViewGallery.tsx`,
+`ProjectQuickViewVideo.tsx`; both render nothing without the field, and both
+ship inside the lazy `ProjectQuickView` chunk, not the entry):
+- The gallery is a labelled, keyboard-focusable scroll strip of `loading="lazy"` images (`ProjectImage`, `modal` profile → AVIF/WebP).
+- The clip has **no `src` until it is allowed to play**, `preload="none"`, `muted loop playsInline`, and shows a poster (`video.poster`, else the project's modal image) meanwhile. It autoplays only when ≥ 50% of the frame is visible (`useVisibilityGate`'s `threshold` argument — the default of "any pixel" downloaded the clip for a 16% sliver) and **never autoplays** under `prefers-reduced-motion` or Save-Data; there the poster stays and the visible Play button starts it on request. A pause/play button is always present, a user pause is respected when scrolling back, and closing Quick View aborts the download. The `.webm` is never precached by the service worker.
+- `public/videos/` is excluded from `optimize-images`'s 6 MB `public/` cap (clips are budgeted per file by `rules.ts` instead).
+
 ```typescript
-// src/types.ts
+// src/data/project.types.ts is GENERATED from project.schema.json — the block below is only an
+// illustration of the shape; don't copy it, read the schema.
 export type ProjectStatus = 'live' | 'beta' | 'test-only' | 'archived' | 'wip';
 export type Capability = 'webgpu' | 'webaudio' | 'midi' | 'wasm' | 'webcam';
 
@@ -715,12 +764,27 @@ export interface Project {
   requires?: Capability[];       // browser features needed; cards warn when one is missing (CI-validated)
   testUrl?: string | null;       // optional separate test build; "Stable · Test build" links (CI-validated)
   orbit?: { tle?: string; elements?: ProjectOrbitElements } | null; // exactly one of tle/elements; see Orbital Ops
+  slug?: string;                 // share-page URL segment /p/<slug>/; defaults to slugified title
+  gallery?: { image: string; alt: string; caption?: string }[]; // Quick View screenshots
+  video?: { src: string; poster?: string | null; label: string }; // Quick View webm loop
 }
 ```
 
-### SEO and no-JS fallback
+### SEO, share pages and no-JS fallback
 
-`index.html` carries the descriptive `<title>`, description, canonical, Open Graph and Twitter tags (static, edit them there). `public/robots.txt` and `public/sitemap.xml` are static too; the sitemap lists only `/` because every project lives on its own URL. The `<noscript>` catalog of apps is generated from `projects.json` by `vite-plugins/noscriptCatalog.ts` (dev and build), so crawlers and no-JS visitors see the apps with no catalog edits needed. It only touches `index.html`, so it costs nothing against the JS bundle budget. The social image is the 512px PWA icon because there is no 1200×630 PNG; add one and repoint `og:image`/`twitter:image` (and switch `twitter:card` to `summary_large_image`) if you want a larger card.
+`index.html` carries the descriptive `<title>`, description, canonical, Open Graph and Twitter tags for the hub itself (static, edit them there; its social image is still the 512px PWA icon). `public/robots.txt` is static.
+
+**Per-project share pages.** `vite-plugins/projectPages.ts` emits `dist/p/<slug>/index.html` for every project (and serves the same in `npm run dev`). Each is a self-contained static document — **no JS**, inline CSS, `<meta charset="utf-8">` — with a canonical URL, Open Graph and Twitter tags, a 1200×630 preview image, an Open / Test build / Source action row, a facts list, links to related projects' pages, and a "View in the Command Center" link to `/?q=<title>`. `archived` projects get `noindex`. A project without a screenshot (`image: null`) falls back to the `summary` card with the PWA icon. The renderer is `vite-plugins/catalog/pageHtml.ts` (pure, covered by `scripts/test-project-pages.mjs`); it costs nothing against the JS budget.
+
+**Share images.** `optimize-images` writes `public/images/og/<image-slug>.jpg` (1200×630, cover crop, mozjpeg; named after the screenshot file, not the project slug) for every source a project uses as its main `image` — gallery-only sources get none. They are committed like the rest of `public/images/`. `rules.ts` fails the build when one is missing.
+
+**`sitemap.xml` is generated** (`public/sitemap.xml` was removed): `/`, then every non-archived project page in rank order, with `<lastmod>` only where the changelog starts with a full `YYYY-MM-DD`.
+
+**Service worker.** `/p/` is in `navigateFallbackDenylist` and `globIgnores`, and `images/og/**` is kept out of the precache, so a share-page navigation is answered from the network instead of the SPA shell (e2e covers this). `includeAssets` lists `images/projects/**` and `images/brand/**` explicitly — a broad `images/**` glob becomes `additionalManifestEntries`, which **bypasses `globIgnores`** and would precache the OG images. This assumes nothing else is deployed under `https://go.1ink.us/p/`.
+
+**Not wired yet:** the hub UI's "Copy link" still copies `project.url`; the share pages are linked from the sitemap, the `<noscript>` catalog and each other, not from the SPA (computing slugs at runtime would add to the entry bundle).
+
+The `<noscript>` catalog of apps is generated from `projects.json` by `vite-plugins/noscriptCatalog.ts` (dev and build) and links each app to its share page, so crawlers and no-JS visitors see the apps with no catalog edits needed. It only touches `index.html`, so it costs nothing against the JS bundle budget.
 
 ### Catalog reachability (build-time health)
 
@@ -978,17 +1042,27 @@ oversight — **drop it** (point `typescript` straight at
      "changelog": null
    }
    ```
-   Run `npm run validate:projects` locally — tags must already exist in
-   `CATEGORIES`; add new tags there first (see below).
+   Run `npm run validate:projects` locally (the build runs the same check) —
+   tags must already exist in `CATEGORIES`; add new tags there first (see
+   below). The error names the project and the field. Its share page appears at
+   `/p/<slugified-title>/`; set `"slug"` to choose a different one (and pin it
+   before any later rename).
 
 2. Add a screenshot source under `assets-source/` and run `npm run optimize-images`
-   (or add optimized variants under `public/images/projects/`).
+   (or add optimized variants under `public/images/projects/`). It also writes
+   the share image `public/images/og/<image-slug>.jpg` — commit it.
 
 3. Optional fields: set `featured: true` for homepage prominence,
    `status: "beta"` / `"test-only"` / `"wip"` while not production-ready, `repo` for GitHub links,
    `relatedIds` for cross-links, `accent` for per-card neon theming,
    `requires` (e.g. `["webgpu", "webaudio"]`) for browser features it needs,
-   `testUrl` for a separate test build.
+   `testUrl` for a separate test build, `gallery` (extra screenshots, each a
+   source under `assets-source/` named `/<name>.png`) and `video` (a muted looping
+   `.webm` ≤ 3 MiB in `public/videos/`, ideally with a `poster`) for Quick View media.
+
+   Changing the *shape* of a project (a new field, a new enum value) means
+   editing `src/data/project.schema.json` and running `npm run gen:schema`; see
+   "Data Model".
 
 ### Adding a New Category
 

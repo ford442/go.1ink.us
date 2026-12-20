@@ -67,7 +67,7 @@ src/
   ground/       # Dependency-free orbital-visibility math (geodesy, ground station, TLE, passes) — not yet wired into the UI
 packages/
   visual-core/  # Optional C++ (Emscripten) simulation core for the ambient visuals; prebuilt .wasm is committed
-  data/         # projects.json catalog + validated projectData.ts export
+  data/         # projects.json catalog, project.schema.json (the schema), generated project.types.ts
   styles/       # Tailwind entry point + theme CSS variables
 ```
 
@@ -84,6 +84,15 @@ To add your own projects, edit `src/data/projects.json` and update the
 project objects with your own information (id, title, description, url,
 image, icon, tags, tech). Tags must map to a category in
 `src/constants.ts`, the shared runtime and validation source.
+
+The catalog is checked at build time against `src/data/project.schema.json`
+(plus a few cross-record rules), so a typo fails `npm run build` and
+`npm run validate:projects` with a message naming the project and field; nothing
+is validated in the browser. The schema also generates the TypeScript `Project`
+type (`npm run gen:schema`). Every project gets a static share page at
+`/p/<slug>/` (Open Graph tags and a 1200×630 preview image) and an entry in the
+generated `sitemap.xml`. Projects may also carry a Quick View `gallery` and a
+looping `video`; see `AGENTS.md` ("Data Model") for the details.
 
 ## Deployment
 

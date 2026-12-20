@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://go.1ink.us/schemas/project.schema.json",
+  "title": "Project",
+  "description": "One catalog entry in src/data/projects.json. This file is the single definition of the entry's shape: the TypeScript types in project.types.ts are generated from it (`npm run gen:schema`) and the catalog is validated against it at build time (see vite-plugins/projectSchema.ts). Rules that need other records, files on disk or physics live in vite-plugins/catalog/rules.ts, not here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "description",
+    "category",
+    "url",
+    "image",
+    "icon",
+    "tags",
+    "tech",
+    "featured",
+    "year",
+    "status",
+    "repo",
+    "embedUrl",
+    "accent",
+    "relatedIds",
+    "changelog"
+  ],
+  "properties": {
+    "id": {
+      "description": "Stable identity. `relatedIds`, `?ids=` share links and the health snapshot all refer to it, so never renumber.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "slug": {
+      "description": "Permalink segment of the project's share page, `/p/<slug>/`. Defaults to the slugified title; set it before renaming a title whose page has already been shared, so the old link keeps working.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "category": {
+      "description": "Explicit category — one per project; never inferred from tags.",
+      "$ref": "#/$defs/category"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://\\S+$"
+    },
+    "image": {
+      "description": "Source PNG under assets-source/, written as `/slug.png`; null falls back to the `icon` emoji. `npm run optimize-images` derives the responsive and Open Graph variants from it.",
+      "anyOf": [{ "$ref": "#/$defs/imagePath" }, { "type": "null" }]
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tags": {
+      "description": "Every tag must be declared in CATEGORIES (src/constants.ts); tags only drive the sidebar's sub-filters.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "tech": {
+      "description": "Tech-stack badges.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "featured": {
+      "type": "boolean"
+    },
+    "rank": {
+      "description": "Manual display order for the default \"Featured\" sort; lower sorts first. Unranked projects fall to the end of their group. Ranks are unique across the catalog.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "year": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100
+    },
+    "status": {
+      "$ref": "#/$defs/status"
+    },
+    "repo": {
+      "type": ["string", "null"],
+      "pattern": "^https?://\\S+$"
+    },
+    "embedUrl": {
+      "description": "Iframe preview URL; the host must be embed-allowlisted (src/lib/projectEmbed.ts).",
+      "type": ["string", "null"],
+      "pattern": "^https?://\\S+$"
+    },
+    "accent": {
+      "description": "Per-project neon, `#RRGGBB`.",
+      "type": ["string", "null"],
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "relatedIds": {
+      "description": "Other projects in this hub, by id.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "changelog": {
+      "description": "Latest change as `YYYY-MM-DD · summary`; feeds the Patch Feed and Recently Updated shelf.",
+      "type": ["string", "null"],
+      "pattern": "\\S"
+    },
+    "healthOverride": {
+      "description": "Manual reachability override; wins over build-time probe data.",
+      "anyOf": [{ "$ref": "#/$defs/connectivityHealth" }, { "type": "null" }]
+    },
+    "requires": {
+      "description": "Browser features this project needs; cards warn when one is missing.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/capability" }
+    },
+    "testUrl": {
+      "description": "Optional separate test/staging build (http/https, different from `url`); cards show \"Stable · Test build\".",
+      "type": ["string", "null"],
+      "pattern": "^https?://\\S+$"
+    },
+    "orbit": {
+      "description": "Optional orbit for the Orbital Ops ground station (see src/lib/orbitalOps.ts). Projects without one stay plain graph/constellation nodes.",
+      "anyOf": [{ "$ref": "#/$defs/orbit" }, { "type": "null" }]
+    },
+    "gallery": {
+      "description": "Extra screenshots shown in Quick View, lazy-loaded. Each goes through the same image pipeline as `image` (drop the PNG in assets-source/).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": { "$ref": "#/$defs/galleryItem" }
+    },
+    "video": {
+      "description": "Short silent looping clip shown in Quick View, fetched only when it is about to play.",
+      "$ref": "#/$defs/video"
+    }
+  },
+  "$defs": {
+    "imagePath": {
+      "type": "string",
+      "pattern": "^/[a-z0-9-]+\\.png$"
+    },
+    "category": {
+      "title": "Category",
+      "description": "A project's explicit top-level grouping (`category` in projects.json; see constants.ts CATEGORIES).",
+      "enum": ["Games", "Music & Audio", "Visual/Shaders", "Tools", "Maps/Exploration", "External"]
+    },
+    "status": {
+      "title": "ProjectStatus",
+      "description": "Catalog lifecycle (distinct from reachability, `ConnectivityHealth`): `live` stable and supported; `beta` public but still changing; `test-only` exists only as a test build (don't send visitors to it as if it were stable); `wip` in active development; `archived` kept for the record.",
+      "enum": ["live", "beta", "test-only", "archived", "wip"]
+    },
+    "capability": {
+      "title": "Capability",
+      "description": "Browser features a project needs to run. The key set lives in `CAPABILITY_LABELS` and the detectors in `lib/capabilities.ts`.",
+      "enum": ["webgpu", "webaudio", "midi", "wasm", "webcam"]
+    },
+    "connectivityHealth": {
+      "title": "ConnectivityHealth",
+      "description": "Reachability from build-time probes (distinct from catalog `ProjectStatus`).",
+      "enum": ["live", "degraded", "unknown"]
+    },
+    "orbitElements": {
+      "title": "ProjectOrbitElements",
+      "description": "Classical elements in JSON-friendly units (degrees, ISO epoch) — the ground module's own `KeplerianElements` uses radians and a Date/ms epoch, which can't be written by hand in projects.json. Give exactly one of `meanMotionRevPerDay` / `semiMajorAxisKm`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["epoch", "eccentricity", "inclinationDeg", "raanDeg", "argPerigeeDeg", "meanAnomalyDeg"],
+      "properties": {
+        "epoch": { "description": "ISO 8601 timestamp the elements are mean at.", "type": "string" },
+        "meanMotionRevPerDay": { "type": "number" },
+        "semiMajorAxisKm": { "type": "number" },
+        "eccentricity": { "type": "number" },
+        "inclinationDeg": { "type": "number" },
+        "raanDeg": { "type": "number" },
+        "argPerigeeDeg": { "type": "number" },
+        "meanAnomalyDeg": { "type": "number" }
+      }
+    },
+    "orbit": {
+      "title": "ProjectOrbit",
+      "description": "Exactly one of `tle` (two or three lines, newline-separated) or `elements`. Only the shape is declared here: ranges, the exactly-one rules, TLE checksums and perigee clearance are enforced by src/lib/validateOrbit.ts, which the lazy Orbital Ops chunk also uses.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tle": { "type": "string" },
+        "elements": { "$ref": "#/$defs/orbitElements" }
+      }
+    },
+    "galleryItem": {
+      "title": "ProjectGalleryItem",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "alt"],
+      "properties": {
+        "image": { "description": "Source PNG under assets-source/, as for `Project.image`.", "$ref": "#/$defs/imagePath" },
+        "alt": { "description": "What the screenshot shows, for screen readers.", "type": "string", "minLength": 1 },
+        "caption": { "description": "Optional visible caption.", "type": "string", "minLength": 1 }
+      }
+    },
+    "video": {
+      "title": "ProjectVideo",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src", "label"],
+      "properties": {
+        "src": { "description": "WebM file under public/videos/, written as `/videos/name.webm`. Keep clips short and small (see MAX_VIDEO_BYTES in vite-plugins/catalog/rules.ts).", "type": "string", "pattern": "^/videos/[a-z0-9][a-z0-9._-]*\\.webm$" },
+        "poster": { "description": "Still shown before the clip plays; defaults to the project's own `image`.", "$ref": "#/$defs/imagePath" },
+        "label": { "description": "Short text alternative for the clip, for screen readers.", "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

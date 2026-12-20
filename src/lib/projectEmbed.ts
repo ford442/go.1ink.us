@@ -76,18 +76,3 @@ export function createEmbedThemeMessage(theme: string): EmbedThemeMessage {
     theme,
   };
 }
-
-/** Validate embedUrl field at data-load time (throws on policy violation). */
-export function assertEmbeddableProjectUrl(project: Pick<Project, 'title' | 'embedUrl'>): void {
-  if (project.embedUrl === null) return;
-
-  if (typeof project.embedUrl !== 'string' || !project.embedUrl.startsWith('http')) {
-    throw new Error(`Project "${project.title}" embedUrl must be a URL or null`);
-  }
-
-  if (!isEmbeddableUrl(project.embedUrl)) {
-    throw new Error(
-      `Project "${project.title}" embedUrl "${project.embedUrl}" is not on an embed-allowlisted host`,
-    );
-  }
-}

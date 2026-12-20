@@ -3,18 +3,9 @@ import type { Capability } from '../types';
 
 export type CapabilitySupport = Readonly<Record<Capability, boolean>>;
 
-/**
- * Capabilities a project may declare in `requires`: the single source for
- * validation (keys) and display (values). Lives here, not constants.ts,
- * because only lazy chunks and CI read it.
- */
-export const CAPABILITY_LABELS: Record<Capability, string> = {
-  webgpu: 'WebGPU',
-  webaudio: 'Web Audio',
-  midi: 'Web MIDI',
-  wasm: 'WebAssembly',
-  webcam: 'Webcam',
-};
+// The labels live in a hook-free module so build tooling (the share pages) can
+// read them without importing React; everything else keeps importing them from here.
+export { CAPABILITY_LABELS } from './capabilityLabels';
 
 /** The slice of the browser global the detectors read, injectable so Node tests need no DOM. */
 export interface CapabilityHost {

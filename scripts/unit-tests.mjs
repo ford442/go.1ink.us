@@ -13,6 +13,8 @@ import './test-orbital-ops.mjs';
 import './test-platform.mjs';
 import './test-performance-mode.mjs';
 import './test-project-health.mjs';
+import './test-project-pages.mjs';
+import './test-project-schema.mjs';
 import './test-project-browser.mjs';
 import './test-search.mjs';
 import './test-search-suggest.mjs';
