@@ -125,7 +125,7 @@ export function rerollRandomFlags(): PerformanceFlags {
   return getSessionRandomFlags();
 }
 
-function getSaveDataEnabled(): boolean {
+export function getSaveDataEnabled(): boolean {
   const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
   return conn?.saveData === true;
 }

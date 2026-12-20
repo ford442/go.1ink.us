@@ -6,10 +6,10 @@ import {
   missingCapabilities,
   probeWebGpuAdapter,
 } from '../src/lib/capabilities.ts';
-import { projectExtrasError } from '../src/lib/validateProjectExtras.ts';
-import { validateProjects } from '../src/lib/validateProjects.ts';
+import { validateCatalog } from '../vite-plugins/catalog/validate.ts';
 import { getStatusDisplay } from '../src/lib/projectStatus.ts';
 import projectsJson from '../src/data/projects.json' with { type: 'json' };
+import schema from '../src/data/project.schema.json' with { type: 'json' };
 
 const fullHost = () => ({
   navigator: {
@@ -93,32 +93,36 @@ describe('missingCapabilities', () => {
   });
 });
 
-describe('requires / testUrl validation (CI)', () => {
-  const ok = { url: 'https://go.1ink.us/a/' };
+describe('requires / testUrl validation (build time)', () => {
+  const base = projectsJson[0];
+  // Problems for one project; ids/relatedIds are neutralised so only the field under test matters.
+  const problemsFor = (overrides) => validateCatalog([{ ...base, relatedIds: [], ...overrides }]);
 
   it('accepts absent, empty, and valid values', () => {
-    assert.equal(projectExtrasError(ok), null);
-    assert.equal(projectExtrasError({ ...ok, requires: [], testUrl: null }), null);
-    assert.equal(projectExtrasError({ ...ok, requires: ['webgpu', 'midi'], testUrl: 'https://test.1ink.us/a/' }), null);
+    assert.deepEqual(problemsFor({}), []);
+    assert.deepEqual(problemsFor({ requires: [], testUrl: null }), []);
+    assert.deepEqual(problemsFor({ requires: ['webgpu', 'midi'], testUrl: 'https://test.1ink.us/a/' }), []);
   });
 
   it('rejects unknown, duplicate, or non-array requires', () => {
-    assert.match(projectExtrasError({ ...ok, requires: ['webgpuu'] }), /unknown capability "webgpuu"/);
-    assert.match(projectExtrasError({ ...ok, requires: ['wasm', 'wasm'] }), /more than once/);
-    assert.match(projectExtrasError({ ...ok, requires: 'webgpu' }), /must be an array/);
+    assert.match(problemsFor({ requires: ['webgpuu'] }).join('\n'), /requires\[0\] must be one of webgpu, webaudio, midi, wasm, webcam \(got "webgpuu"\)/);
+    assert.match(problemsFor({ requires: ['wasm', 'wasm'] }).join('\n'), /requires lists the same value more than once/);
+    assert.match(problemsFor({ requires: 'webgpu' }).join('\n'), /requires must be array/);
   });
 
   it('rejects a testUrl that is not http(s), is blank, or repeats url', () => {
-    assert.match(projectExtrasError({ ...ok, testUrl: 'javascript:alert(1)' }), /http\(s\)/);
-    assert.match(projectExtrasError({ ...ok, testUrl: 'ftp://x.example/a' }), /http\(s\)/);
-    assert.match(projectExtrasError({ ...ok, testUrl: '' }), /http\(s\)/);
-    assert.match(projectExtrasError({ ...ok, testUrl: ok.url }), /differ from url/);
+    for (const testUrl of ['javascript:alert(1)', 'ftp://x.example/a', '']) {
+      assert.match(problemsFor({ testUrl }).join('\n'), /testUrl is malformed/, testUrl);
+    }
+    assert.match(problemsFor({ testUrl: base.url }).join('\n'), /testUrl must differ from url/);
   });
 
   it('every catalog entry passes', () => {
-    for (const project of projectsJson) {
-      assert.equal(projectExtrasError(project), null, `${project.title}: ${projectExtrasError(project)}`);
-    }
+    assert.deepEqual(validateCatalog(projectsJson), []);
+  });
+
+  it('CAPABILITY_LABELS covers exactly the schema capabilities', () => {
+    assert.deepEqual(Object.keys(CAPABILITY_LABELS).sort(), [...schema.$defs.capability.enum].sort());
   });
 });
 
@@ -126,8 +130,8 @@ describe('project status vocabulary', () => {
   const base = projectsJson[0];
 
   it('accepts test-only at runtime and rejects unknown statuses', () => {
-    assert.doesNotThrow(() => validateProjects([{ ...base, relatedIds: [], status: 'test-only' }]));
-    assert.throws(() => validateProjects([{ ...base, relatedIds: [], status: 'testing' }]), /invalid status "testing"/);
+    assert.deepEqual(validateCatalog([{ ...base, relatedIds: [], status: 'test-only' }]), []);
+    assert.match(validateCatalog([{ ...base, relatedIds: [], status: 'testing' }]).join('\n'), /status must be one of live, beta, test-only, archived, wip \(got "testing"\)/);
   });
 
   it('has a distinct, labelled display for test-only', () => {

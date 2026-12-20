@@ -291,3 +291,82 @@ test('balanced mode keeps the JS engines and never fetches the WASM visual core'
   await expect(page.locator('canvas[data-visual-engine="wasm"]')).toHaveCount(0);
   expect(wasmRequests).toEqual([]);
 });
+
+test('a project share page is a static document with its own canonical, title and preview image', async ({ page, request }) => {
+  const response = await request.get('/p/hyphon/');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/html');
+
+  await page.goto('/p/hyphon/');
+  await expect(page).toHaveTitle('Hyphon — Music & Audio · go.1ink.us');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://go.1ink.us/p/hyphon/');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Hyphon — Music & Audio · go.1ink.us');
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+  await expect(page.getByRole('heading', { level: 1, name: 'Hyphon' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Screenshot of Hyphon' })).toBeVisible();
+  // A document of its own, not the app shell.
+  await expect(page.locator('#root')).toHaveCount(0);
+
+  // The advertised preview image is a real JPEG at the advertised URL.
+  const ogUrl = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(ogUrl).toBe('https://go.1ink.us/images/og/hyphon.jpg');
+  const og = await request.get('/images/og/hyphon.jpg');
+  expect(og.ok()).toBeTruthy();
+  expect(og.headers()['content-type']).toContain('image/jpeg');
+
+  const launch = page.getByRole('link', { name: 'Open Hyphon' });
+  await expect(launch).toHaveAttribute('href', 'https://go.1ink.us/hyphon');
+  await expect(launch).toHaveAttribute('rel', 'noopener noreferrer');
+
+  await page.getByRole('link', { name: 'See it in the Command Center' }).click();
+  await expect(page.getByRole('button', { name: 'View details for Hyphon' })).toBeVisible();
+});
+
+test('a share page for a project without a screenshot falls back to the logo card', async ({ page }) => {
+  await page.goto('/p/xm-player/');
+  await expect(page.getByRole('heading', { level: 1, name: 'XM Player' })).toBeVisible();
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://go.1ink.us/pwa/icon-512.png');
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary');
+  await expect(page.locator('img')).toHaveCount(0);
+});
+
+test('related projects on a share page link to their own share pages', async ({ page }) => {
+  await page.goto('/p/hyphon/');
+  await page.getByRole('link', { name: 'Rain Chime' }).click();
+  await expect(page).toHaveURL(/\/p\/rain-chime\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rain Chime' })).toBeVisible();
+});
+
+test('sitemap.xml lists the hub and every project share page', async ({ request, page }) => {
+  const response = await request.get('/sitemap.xml');
+  expect(response.ok()).toBeTruthy();
+  expect(response.headers()['content-type']).toMatch(/xml/);
+  const xml = await response.text();
+  expect(xml).toContain('<loc>https://go.1ink.us/</loc>');
+
+  // Every card in the hub has a page in the sitemap.
+  await page.goto('/');
+  const cardCount = await page.locator('#project-grid [id^="project-card-"]').count();
+  expect(cardCount).toBeGreaterThan(0);
+  const pageLocs = xml.match(/<loc>https:\/\/go\.1ink\.us\/p\/[a-z0-9-]+\/<\/loc>/g) ?? [];
+  expect(pageLocs.length).toBe(17);
+  for (const slug of ['hyphon', 'xm-player', 'noahcohn-com', 'fluid-experiment-2']) {
+    expect(xml).toContain(`<loc>https://go.1ink.us/p/${slug}/</loc>`);
+  }
+});
+
+test('the no-JS catalog links each app to its share page', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  expect(html).toContain('<a href="/p/hyphon/" style="color:#67e8f9">details</a>');
+});
+
+test('the service worker answers a share-page navigation from the network, not the app shell', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#project-grid [id^="project-card-"]').first()).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker?.controller != null, { timeout: 20_000 });
+
+  // With the SW in control, navigateFallback would hand back index.html for any URL it doesn't exclude.
+  await page.goto('/p/hyphon/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Hyphon' })).toBeVisible();
+  await expect(page.locator('#root')).toHaveCount(0);
+});

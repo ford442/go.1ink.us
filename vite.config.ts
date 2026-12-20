@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { noscriptCatalog } from './vite-plugins/noscriptCatalog'
+import { projectPages } from './vite-plugins/projectPages'
+import { projectSchema } from './vite-plugins/projectSchema'
 
 // Build pipeline: Vite 7 + Rollup (see AGENTS.md). The JS app has no
 // compile_commands.json or CMake. The one native toolchain in the repo is the
@@ -21,10 +23,17 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // Catalog pipeline (src/data/project.schema.json): validate projects.json
+    // and keep the generated types fresh, then emit /p/<slug>/ share pages and
+    // sitemap.xml from it. None of it ships JS.
+    projectSchema(),
+    projectPages(),
     noscriptCatalog(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['vite.svg', 'pwa/**/*', 'images/**/*'],
+      // Listed per folder, not `images/**/*`: includeAssets become manifest entries that
+      // bypass `globIgnores`, and images/og/ (link-preview JPEGs for crawlers) must stay out.
+      includeAssets: ['vite.svg', 'pwa/**/*', 'images/projects/**/*', 'images/brand/**/*'],
       manifest: {
         name: '1ink Command Center',
         short_name: '1ink CC',
@@ -60,9 +69,14 @@ export default defineConfig({
         // fetch the visual core, so precaching would download it for lite and
         // balanced visitors too. The runtime rule below caches it on first use.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,avif,woff2,json}'],
-        globIgnores: ['**/SystemConstellationGpu-*.js', '**/vendor-webgpu-*.js'],
+        // The /p/<slug>/ share pages are standalone documents for crawlers and link
+        // previews, not part of the app shell: keep them out of the precache so
+        // installing the PWA doesn't download them.
+        globIgnores: ['**/SystemConstellationGpu-*.js', '**/vendor-webgpu-*.js', 'p/**', 'images/og/**'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // ...and make sure a navigation to one is answered by the network, not by
+        // the SPA shell the fallback would otherwise hand back for any URL.
+        navigateFallbackDenylist: [/^\/api\//, /^\/p\//],
         runtimeCaching: [
           {
             // The visual core, fetched by the visuals worker in Full mode.

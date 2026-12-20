@@ -38,3 +38,14 @@ test('quick view modal has no critical or serious axe violations', async ({ page
   const blocking = blockingViolations(results);
   expect(blocking, formatViolations(blocking)).toEqual([]);
 });
+
+for (const slug of ['hyphon', 'xm-player', 'noahcohn-com', 'candy-world']) {
+  test(`share page /p/${slug}/ has no critical or serious axe violations`, async ({ page }) => {
+    await page.goto(`/p/${slug}/`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const results = await new AxeBuilder({ page }).analyze();
+    const blocking = blockingViolations(results);
+    expect(blocking, formatViolations(blocking)).toEqual([]);
+  });
+}

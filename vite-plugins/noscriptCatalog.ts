@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { CATEGORIES } from '../src/constants'
 import type { Project } from '../src/types'
+import { escapeHtml } from './catalog/html'
+import { projectPagePath } from './catalog/pageHtml'
 
 /**
  * Injects a static `<noscript>` catalog into `index.html`, generated from
@@ -12,13 +14,6 @@ import type { Project } from '../src/types'
  */
 
 const PROJECTS_PATH = fileURLToPath(new URL('../src/data/projects.json', import.meta.url))
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 
 const byRank = (a: Project, b: Project): number =>
   (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || a.id - b.id
@@ -32,7 +27,7 @@ export function renderNoscriptCatalog(projects: Project[]): string {
       const rows = items
         .map(
           (p) =>
-            `        <li><a href="${escapeHtml(p.url)}" style="color:#67e8f9">${escapeHtml(p.title)}</a> — ${escapeHtml(p.description)}</li>`,
+            `        <li><a href="${escapeHtml(p.url)}" style="color:#67e8f9">${escapeHtml(p.title)}</a> — ${escapeHtml(p.description)} (<a href="${escapeHtml(projectPagePath(p))}" style="color:#67e8f9">details</a>)</li>`,
         )
         .join('\n')
       return `      <h2 style="font-size:1.1rem;margin:1.5rem 0 0.5rem">${escapeHtml(category)}</h2>\n      <ul>\n${rows}\n      </ul>`

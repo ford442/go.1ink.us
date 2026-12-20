@@ -1,9 +1,10 @@
-// Structural validation for a project's optional `orbit` payload. Used by the
-// CI script (scripts/validate-projects.mjs) and by lib/orbitalOps.ts, which
-// re-checks each orbit on first use inside the lazy Orbital Ops chunk. Kept
-// out of the runtime validateProjects.ts on purpose: that runs in the entry
-// bundle, which has no budget headroom. The TLE checks mirror what tle.ts's
-// parseTle() needs to succeed, plus the checksum parseTle() doesn't verify.
+// Range and consistency validation for a project's optional `orbit` payload
+// (the *shape* lives in src/data/project.schema.json). Used by the build-time
+// catalog rules (vite-plugins/catalog/rules.ts, so `npm run validate:projects`
+// and the build) and by lib/orbitalOps.ts, which re-checks each orbit on first
+// use inside the lazy Orbital Ops chunk. It never runs in the entry chunk. The
+// TLE checks mirror what tle.ts's parseTle() needs to succeed, plus the
+// checksum parseTle() doesn't verify.
 import { EARTH_RADIUS_KM, MU_EARTH } from '../ground/ellipsoid';
 
 /** Lowest perigee we accept, km above the reference sphere. */
