@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-spec = importlib.util.spec_from_file_location("deploy", Path(__file__).resolve().parent.parent / "deploy.py")
+spec = importlib.util.spec_from_file_location("deploy", Path(__file__).resolve().parent / "deploy.py")
 deploy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deploy)
 
