@@ -40,36 +40,32 @@ go.1ink.us/
 ├── tailwind.config.ts         # Tailwind CSS theme extensions
 ├── postcss.config.ts          # PostCSS plugins config
 ├── eslint.config.ts           # ESLint flat config
-├── tsconfig.json               # TypeScript config (see TypeScript Migration below)
-├── deploy.py                  # SFTP deployment script
+├── tsconfig.json              # TypeScript config (see TypeScript Migration below)
+├── AGENTS.md                  # Project architecture and contributor guidance
+├── README.md                  # Project overview and setup
 ├── .clangd                    # Points clangd at packages/visual-core/build/compile_commands.json (C++ only)
+├── assets-source/             # Source images for optimized project assets
+├── e2e/                       # Playwright smoke, accessibility, and keyboard tests
 ├── packages/visual-core/      # C++ simulation core for the WASM visuals backend (see Ambient visuals)
 │   ├── CMakeLists.txt         # emcmake build; CMAKE_EXPORT_COMPILE_COMMANDS=ON
 │   ├── EMSDK_VERSION          # Pinned Emscripten version (CI + build:wasm)
 │   ├── include/visual_core.h  # C API + draw-list ABI (mirrored in src/lib/visuals/wasm/visualCoreAbi.ts)
 │   └── src/*.cpp, *.h         # Particle network, starfield, matrix rain ports
-├── public/                    # Static assets
-│   ├── *.png                  # Project screenshots
-│   ├── title.png              # Site header image
-│   ├── go1inkus.png           # Footer logo
-│   └── vite.svg               # Favicon
+├── public/                    # Static assets, PWA icons, and project images
+├── scripts/                   # Deployment, validation, build, and unit-test scripts
 ├── src/                       # Source code
 │   ├── main.tsx               # React entry point
-│   ├── App.tsx                # Main app component (filtering, search, layout)
-│   ├── types.ts                # Shared domain types (Project, Category, DisplayMode, …)
-│   ├── components/Card/       # Project card: shell + layout variants (grid/list/matrix/data-mode)
-│   ├── Starfield.tsx          # Animated starfield background
-│   ├── data/
-│   │   ├── projects.json      # Project catalog (edit here)
-│   │   ├── projectData.ts     # Validates + re-exports projects.json
+│   ├── app/                   # App composition and app-level styles
+│   ├── components/            # UI, card layouts, overlays, maps, and orbital panels
+│   ├── data/                  # Project catalog and health snapshot
+│   ├── effects/               # Canvas-based visual effects
+│   ├── ground/                # Ground-station and orbital calculations
+│   ├── hooks/                 # React state and behavior hooks
+│   ├── lib/                   # Domain utilities, commands, and visual engines
+│   ├── styles/                # Global stylesheet entry point
 │   ├── constants.ts           # Single runtime + validation source for categories/tags
-│   ├── App.css                # Entry point: @imports the App.*.css partials below
-│   ├── App.base.css           # Root layout, glass/3D card styling, entrance + star-field animations
-│   ├── App.effects.css        # Boot sequence, theme pulse glows, card hover effects
-│   ├── App.retro.css          # CRT/retro effects, global scrollbar, a11y overrides
-│   └── index.css              # Tailwind CSS import
-└── (End of structure)              # E2E test scripts and screenshots
-    └── *.png                  # Test result screenshots
+│   └── types.ts               # Shared domain types (Project, Category, DisplayMode, …)
+└── vite-plugins/              # Vite build-time plugins
 ```
 
 ---

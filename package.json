@@ -26,7 +26,7 @@
     "test:unit": "node --import tsx scripts/unit-tests.mjs",
     "build:wasm": "node scripts/build-wasm.mjs",
     "bench:visual-core": "node --import tsx scripts/bench-visual-core.mjs",
-    "deploy": "python deploy.py"
+    "deploy": "python scripts/deploy.py"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
