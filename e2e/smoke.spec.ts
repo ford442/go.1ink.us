@@ -288,6 +288,44 @@ test('full mode drives the starfield and particle network with the WASM visual c
   expect(errors.filter((text) => text.includes('visuals worker'))).toEqual([]);
 });
 
+test('full mode without the WebGPU opt-in never loads the GPU engines', async ({ page }) => {
+  const gpuRequests: string[] = [];
+  page.context().on('request', (request) => {
+    if (/loadGpuCore-|sharedGpu-/.test(request.url())) gpuRequests.push(request.url());
+  });
+  await page.addInitScript(() => localStorage.setItem('curator_perf', 'full'));
+  await page.goto('/');
+  await expect(page.locator('canvas[data-visual-engine="wasm"]')).toHaveCount(2, { timeout: 10_000 });
+  await page.waitForTimeout(500);
+  expect(gpuRequests).toEqual([]);
+});
+
+test('the WebGPU opt-in falls back to the WASM core when the worker gets no device', async ({ page }) => {
+  const gpuChunks: string[] = [];
+  page.context().on('request', (request) => {
+    if (/loadGpuCore-/.test(request.url())) gpuChunks.push(request.url());
+  });
+  const workerErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('visuals worker')) workerErrors.push(message.text());
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('curator_perf', 'full');
+    localStorage.setItem('curator_visual_engine', 'webgpu');
+    // The page's probe sees a hardware adapter; the worker asks its own (real)
+    // navigator.gpu, which headless Chromium answers with none or a software one.
+    Object.defineProperty(navigator, 'gpu', {
+      configurable: true,
+      value: { requestAdapter: async () => ({ info: { isFallbackAdapter: false }, features: new Set() }) },
+    });
+  });
+  await page.goto('/');
+  await expect.poll(() => gpuChunks.length, { timeout: 10_000 }).toBe(1);
+  await expect.poll(() => workerErrors.some((text) => /WebGPU visual core unavailable/.test(text)), { timeout: 10_000 }).toBe(true);
+  await expect(page.locator('canvas[data-visual-engine="wasm"]')).toHaveCount(2, { timeout: 10_000 });
+  await expect(page.locator('canvas[data-visual-engine="webgpu"]')).toHaveCount(0);
+});
+
 test('balanced mode keeps the JS engines and never fetches a WASM core', async ({ page }) => {
   const wasmRequests: string[] = [];
   // Context-level, so requests from the visuals worker are seen as well as the page's.

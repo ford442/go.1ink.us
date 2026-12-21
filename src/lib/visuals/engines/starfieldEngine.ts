@@ -1,7 +1,7 @@
 import type { Canvas2D, Engine, EngineInitOptions } from './types';
 import type { ThemeId } from '../../../types';
 
-interface Star {
+export interface Star {
   x: number; // fraction of canvas width, 0-1
   y: number; // fraction of canvas height, 0-1
   size: number;
@@ -9,7 +9,7 @@ interface Star {
   delay: number; // ms, matches the CSS `animation-delay` random range
 }
 
-interface ShootingStar {
+export interface ShootingStar {
   x: number; // fraction of canvas width, 0-1
   y: number; // fraction of canvas height, 0-1
   delay: number; // ms, matches the original `.shooting-star` animationDelay
@@ -27,6 +27,53 @@ const TAIL_LENGTH = 150;
 // local +x translate under that rotation reads on screen as up-and-right.
 const DIRECTION = { x: Math.cos(-Math.PI / 4), y: Math.sin(-Math.PI / 4) };
 
+/** Random stars for a density; shared with the WebGPU starfield engine. */
+export function seedStars(density: number): Star[] {
+  const count = Math.max(0, Math.round(STAR_BASE_COUNT * density));
+  return Array.from({ length: count }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    size: Math.random() < 0.1 ? 3 : Math.random() < 0.4 ? 2 : 1,
+    duration: (Math.random() * 3 + 2) * 1000,
+    delay: Math.random() * 5000,
+  }));
+}
+
+export const SHOOTING_STARS: readonly ShootingStar[] = [
+  { x: 0.5, y: 0.2, delay: 5000 },
+  { x: 0.3, y: 0.6, delay: 12000 },
+];
+
+export interface ShootingStarSegment {
+  tailX: number;
+  tailY: number;
+  headX: number;
+  headY: number;
+  opacity: number;
+}
+
+/** Where a shooting star's streak is `elapsed` ms after the starfield appeared, or null while it is hidden. */
+export function shootingStarSegment(star: ShootingStar, elapsed: number, width: number, height: number): ShootingStarSegment | null {
+  if (elapsed < star.delay) return null;
+  const cycle = ((elapsed - star.delay) % CYCLE_MS) / CYCLE_MS;
+  if (cycle > TRAVEL_FRACTION) return null;
+
+  const progress = cycle / TRAVEL_FRACTION;
+  const opacity = cycle < FADE_IN_FRACTION ? cycle / FADE_IN_FRACTION : 1 - progress;
+  if (opacity <= 0) return null;
+
+  const travel = progress * TRAVEL_DISTANCE;
+  const headX = star.x * width + DIRECTION.x * travel;
+  const headY = star.y * height + DIRECTION.y * travel;
+  return {
+    tailX: headX - DIRECTION.x * TAIL_LENGTH,
+    tailY: headY - DIRECTION.y * TAIL_LENGTH,
+    headX,
+    headY,
+    opacity,
+  };
+}
+
 /** Canvas re-implementation of the DOM/CSS starfield: twinkling stars + two periodic shooting stars. */
 export class StarfieldEngine implements Engine {
   private ctx: Canvas2D | null = null;
@@ -35,10 +82,7 @@ export class StarfieldEngine implements Engine {
   private density = 1;
   private stars: Star[] = [];
   private startTime: number | null = null;
-  private readonly shootingStars: ShootingStar[] = [
-    { x: 0.5, y: 0.2, delay: 5000 },
-    { x: 0.3, y: 0.6, delay: 12000 },
-  ];
+  private readonly shootingStars = SHOOTING_STARS;
 
   init(ctx: Canvas2D, width: number, height: number, options: EngineInitOptions): void {
     this.ctx = ctx;
@@ -53,14 +97,7 @@ export class StarfieldEngine implements Engine {
   }
 
   private seed(): void {
-    const count = Math.max(0, Math.round(STAR_BASE_COUNT * this.density));
-    this.stars = Array.from({ length: count }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      size: Math.random() < 0.1 ? 3 : Math.random() < 0.4 ? 2 : 1,
-      duration: (Math.random() * 3 + 2) * 1000,
-      delay: Math.random() * 5000,
-    }));
+    this.stars = seedStars(this.density);
   }
 
   setPointer(_x: number | null, _y: number | null): void {
@@ -107,21 +144,9 @@ export class StarfieldEngine implements Engine {
   }
 
   private drawShootingStar(ctx: Canvas2D, star: ShootingStar, elapsed: number): void {
-    if (elapsed < star.delay) return;
-    const cycle = ((elapsed - star.delay) % CYCLE_MS) / CYCLE_MS;
-    if (cycle > TRAVEL_FRACTION) return;
-
-    const progress = cycle / TRAVEL_FRACTION;
-    const opacity = cycle < FADE_IN_FRACTION ? cycle / FADE_IN_FRACTION : 1 - progress;
-    if (opacity <= 0) return;
-
-    const startX = star.x * this.width;
-    const startY = star.y * this.height;
-    const travel = progress * TRAVEL_DISTANCE;
-    const headX = startX + DIRECTION.x * travel;
-    const headY = startY + DIRECTION.y * travel;
-    const tailX = headX - DIRECTION.x * TAIL_LENGTH;
-    const tailY = headY - DIRECTION.y * TAIL_LENGTH;
+    const segment = shootingStarSegment(star, elapsed, this.width, this.height);
+    if (!segment) return;
+    const { tailX, tailY, headX, headY, opacity } = segment;
 
     const gradient = ctx.createLinearGradient(tailX, tailY, headX, headY);
     gradient.addColorStop(0, 'rgba(255,255,255,0)');

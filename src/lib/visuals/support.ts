@@ -1,3 +1,4 @@
+import { isWebGpuEffect } from './gpu/gpuEffects';
 import { isWasmEffect } from './wasm/visualCoreAbi';
 import type { EffectKind } from './types';
 
@@ -15,4 +16,14 @@ export function supportsWebAssembly(): boolean {
 /** Whether a worker layer for `effect` may request the WASM core: the core implements it and the browser runs WASM. */
 export function supportsWasmVisualCore(effect: EffectKind): boolean {
   return isWasmEffect(effect) && supportsWebAssembly();
+}
+
+/**
+ * Whether a worker layer for `effect` may request the WebGPU engines: they
+ * implement it and the page exposes WebGPU at all. Whether an adapter really
+ * exists is an async question the caller has already answered
+ * (`useAmbientGpu`); the worker still falls back if its own request fails.
+ */
+export function supportsWebGpuVisual(effect: EffectKind): boolean {
+  return isWebGpuEffect(effect) && typeof navigator !== 'undefined' && 'gpu' in navigator;
 }

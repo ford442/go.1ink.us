@@ -11,7 +11,7 @@ import type { ThemeId } from '../../../types';
  * initialized from the recorded state, so a swap never needs the host to
  * resend anything, or to re-transfer a canvas it can only transfer once.
  *
- * Until it has an inner engine (a `'wasm'` layer whose core is still
+ * Until it has an inner engine (a `'wasm'`/`'webgpu'` layer whose core is still
  * loading), `tick()` returns false, so the shared loop parks the layer
  * instead of spinning on nothing.
  */
@@ -41,6 +41,13 @@ export class LayerEngine implements Engine {
     // Only replay inputs that differ from a fresh engine's defaults.
     if (this.pointerX !== null || this.pointerY !== null) engine.setPointer(this.pointerX, this.pointerY);
     if (this.hovering) engine.setHover(true);
+  }
+
+  /** Drops the inner engine (e.g. its GPU device was lost) while keeping the recorded state for the next `use()`. */
+  detach(): void {
+    this.inner?.dispose();
+    this.inner = null;
+    this.innerImpl = null;
   }
 
   init(ctx: Canvas2D, width: number, height: number, options: EngineInitOptions): void {

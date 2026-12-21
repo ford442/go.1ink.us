@@ -66,7 +66,7 @@ go.1ink.us/
 │   ├── effects/               # Canvas-based visual effects
 │   ├── ground/                # Ground-station and orbital calculations
 │   ├── hooks/                 # React state and behavior hooks
-│   ├── lib/                   # Domain utilities, commands, and visual engines
+│   ├── lib/                   # Domain utilities, commands, and visual engines (lib/gpu/: the page's shared WebGPU adapter/device)
 │   ├── styles/                # Global stylesheet entry point
 │   ├── constants.ts           # Single runtime + validation source for categories/tags
 │   └── types.ts               # Shared domain types (Project, Category, DisplayMode, …)
@@ -96,8 +96,12 @@ npm run build:wasm
 # IDE-only, no Emscripten: native configure with the host compiler, just for clangd's compile_commands.json
 cmake -S packages/visual-core -B packages/visual-core/build
 
-# JS engines vs. WASM core, per-tick cost under Node (no-op canvas)
+# JS engines vs. WASM core (and the WebGPU engines' CPU side), per-tick cost under Node (no-op canvas)
 npm run bench:visual-core
+
+# Worker frame time per engine tier (js / wasm / webgpu) in a real browser, Full mode.
+# Needs a build; run it headed on the hardware in question (see "WebGPU engines" below)
+npm run build && npm run bench:visual-gpu -- --headed
 ```
 
 ```bash
@@ -163,13 +167,15 @@ after 60 days without repo activity.
 
 ### Bundle budget
 
-Production build enforces an **initial JS gzip budget of 132 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~130.8 KB with the committed health seed (~130.9 KB once CI's snapshot carries a deploy date for every project; the bundle was 131.9 KB before the runtime catalog validator moved to build time — see "Data Model", which is why there is ~1.2 KB of headroom again). History: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That pushed it over the old 130 KB budget (raised to 131 KB); then per-project deploy dates in the bundled health snapshot, the `test-only` status, deploy-date ordering for "Recently Updated" and the `requires`/`testUrl` wrappers pushed a fully populated CI build ~50 B past 131 KB, so it was raised to 132 KB. Remember that **a populated CI snapshot is larger than the committed seed** — measure with every project's `lastModified` filled in, or the scheduled deploy can fail the budget check. Check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
+Production build enforces an **initial JS gzip budget of 132 KB** (entry + modulepreloaded vendor chunks) via `scripts/check-bundle-budget.mjs`. Actual is ~131.3 KB with the committed health seed (~131.4 KB once CI's snapshot carries a deploy date for every project; the bundle was 131.9 KB before the runtime catalog validator moved to build time — see "Data Model"). The WebGPU ambient tier added ~0.5 KB of host-side code (the opt-in hook, engine ceiling and backend selection; its engines, shaders and adapter probe are all lazy), which leaves ~0.6 KB of headroom. History: it was ~129.6 KB before the WASM visual core (which added ~0.3 KB of host-side selection code), and explicit per-project `category` fields plus rewritten descriptions added ~0.3 KB more, since catalog data ships in the entry chunk. That pushed it over the old 130 KB budget (raised to 131 KB); then per-project deploy dates in the bundled health snapshot, the `test-only` status, deploy-date ordering for "Recently Updated" and the `requires`/`testUrl` wrappers pushed a fully populated CI build ~50 B past 131 KB, so it was raised to 132 KB. Remember that **a populated CI snapshot is larger than the committed seed** — measure with every project's `lastModified` filled in, or the scheduled deploy can fail the budget check. Check the build output before adding anything eager. Heavy views are code-split with `React.lazy`:
 
 | Chunk | Loads when |
 |-------|------------|
 | `SystemMap` + `vendor-force-graph` | Map view opened |
 | `SystemConstellation` | Constellation view opened (`SystemConstellationWebGL` is the WebGL orchestrator; its scene pieces — `StarNode`, `CameraRig` fly-to, links, canvas, fallback banner — live in `components/constellation/` and are shared with the WebGPU globe) |
 | `SystemConstellationGpu` + `vendor-webgpu` | WebGPU constellation selected on a capable adapter (not precached) |
+| `sharedGpu` (`lib/gpu/sharedGpu.ts`, ~0.4 KB gzip) | The constellation's capability probe, or Full mode with the WebGPU ambient opt-in |
+| `loadGpuCore` (WGSL + WebGPU engines, ~4.8 KB gzip) | Imported by the visuals worker on the first layer that requests `'webgpu'`, i.e. Full mode + opt-in + a hardware adapter on the page. Not precached (`globIgnores`) |
 | `HoloTerminal` | Holo terminal opened |
 | `ProjectQuickView` | A project quick view opened |
 | `MatrixRain` | Matrix mode enabled |
@@ -503,7 +509,8 @@ eventually cost.
   motion go straight to the map without requesting the WebGPU chunks.
   Orbital projects use Earth-fixed propagation, station visibility, and
   footprint rings; other projects remain category stars. The orbit model is
-  approximate, as in Orbital Ops.
+  approximate, as in Orbital Ops. The globe renders on the page's shared
+  WebGPU device (`lib/gpu/sharedGpu.ts`; see "One WebGPU device per thread").
 
 ### Boot Sequence
 
@@ -599,14 +606,19 @@ wrappers around one shared system rather than five independent rAF loops:
 | `lib/visuals/backends/MainThreadCanvasBackend.ts` | Runs an engine directly against a normal `<canvas>`, ticked by the host's own rAF |
 | `lib/visuals/backends/OffscreenWorkerBackend.ts` + `VisualWorkerClient.ts` | Transfers the canvas to one shared `visualWorker` (via `transferControlToOffscreen`) and proxies every call over `postMessage`; one `Worker` backs every layer on the page, not one per effect. Mirrors the engine the worker reports onto the canvas as `data-visual-engine` (`wasm` / `js`; `main` for `MainThreadCanvasBackend`) |
 | `lib/visuals/backends/WasmWorkerBackend.ts` | Same as `OffscreenWorkerBackend`, but asks the worker to drive the layer with the C++ visual core (`engine: 'wasm'` in the init payload, `setEngine` on reuse) |
-| `lib/visuals/worker/visualWorkerRuntime.ts` | The worker-side protocol handler — owns every layer's engine + canvas and runs one shared frame loop for all of them. Loads the WASM core at most once, on the first `'wasm'` request, and falls back to the JS engine per layer if it can't. Decoupled from `self`/`postMessage` so it's testable under Node (`scripts/test-visual-worker-protocol.mjs`, with a fake worker/canvas) |
-| `lib/visuals/worker/layerEngine.ts` | The `Engine` each worker layer actually holds: records the latest size/theme/density/pointer/hover and delegates to a swappable inner engine, so JS <-> WASM swaps (core loaded, core failed, Full mode toggled) re-init from that state without re-transferring the canvas |
+| `lib/visuals/backends/WebGpuWorkerBackend.ts` | The same again with `engine: 'webgpu'`: the worker drives the layer with the WGSL engines on its own device |
+| `lib/visuals/worker/visualWorkerRuntime.ts` | The worker-side protocol handler — owns every layer's engine + canvas and runs one shared frame loop for all of them. Each request walks a chain (`'webgpu'` -> `'wasm'` -> `'js'`), loading each core (GPU device, WASM module) at most once, skipping a tier that fails to load or doesn't implement the effect, and moving live layers down when a tier dies later (GPU device lost or error, an engine throwing in `tick`). Also keeps frame statistics (`takeStats()`, read by the browser bench). Decoupled from `self`/`postMessage` so it's testable under Node (`scripts/test-visual-worker-protocol.mjs`, with a fake worker/canvas) |
+| `lib/visuals/worker/layerEngine.ts` | The `Engine` each worker layer actually holds: records the latest size/theme/density/pointer/hover and delegates to a swappable inner engine, so JS <-> WASM <-> WebGPU swaps (core loaded, core failed, device lost, Full mode toggled) re-init from that state without re-transferring the canvas |
+| `lib/visuals/gpu/` | The WebGPU tier, loaded only inside the worker: `loadGpuCore.ts` (the worker's adapter + device, shared by every GPU layer; rejects software adapters; reports loss), `gpuSurface.ts` (per-layer WebGPU canvas + blit, shared pipeline cache), `particleNetworkGpuEngine.ts`, `starfieldGpuEngine.ts`, `shaders.ts` (WGSL). `gpuEffects.ts` is the host-safe list of effects it implements |
 | `lib/visuals/wasm/` | The WASM adapter, loaded only inside the worker: `visualCoreAbi.ts` (mirror of `visual_core.h`), `loadVisualCore.ts` (fetch/instantiate, streaming with an ArrayBuffer fallback, ABI check), `WasmEngine.ts` (`Engine` over one C++ instance), `drawList.ts` (replays the core's draw list onto `Canvas2D`), and the prebuilt `visual-core.wasm` |
 | `packages/visual-core/` | C++ ports of `particleNetworkEngine`, `starfieldEngine`, `matrixRainEngine`: simulation only. Each tick writes a flat draw list (opcode + float/RGBA words, layouts in `include/visual_core.h`) into linear memory; no canvas, DOM, or JS imports beyond Emscripten's memory-growth hook |
 | `lib/visuals/ambientSignals.ts` | One shared pointer (`mousemove`/`mouseout`) + theme-accent (`getComputedStyle` on `data-theme` change) reader for every layer, instead of each effect running its own listener |
-| `hooks/useVisualLayer.ts` | The React hook every `effects/*` component calls: picks (via `backends/createVisualBackend.ts`) `WasmWorkerBackend` when the caller passes `preferWasm` and the core implements the effect, `OffscreenWorkerBackend` when `lib/visuals/support.ts`'s `supportsOffscreenCanvas()` passes, else falls back to `MainThreadCanvasBackend`; wires resize/pointer/theme/density updates and the rAF (`useAnimationLoop`) or visibility-gate (`hooks/useVisibilityGate.ts`) loop appropriately. Returns a `{ setHover }` handle for the one effect (the cursor) that needs a signal beyond resize/pointer/theme/density |
+| `hooks/useVisualLayer.ts` | The React hook every `effects/*` component calls: picks (via `backends/createVisualBackend.ts`) `WebGpuWorkerBackend` when the caller passes `preferGpu` and the GPU engines implement the effect, `WasmWorkerBackend` when it passes `preferWasm` and the core implements the effect, `OffscreenWorkerBackend` when `lib/visuals/support.ts`'s `supportsOffscreenCanvas()` passes, else falls back to `MainThreadCanvasBackend`; wires resize/pointer/theme/density updates and the rAF (`useAnimationLoop`) or visibility-gate (`hooks/useVisibilityGate.ts`) loop appropriately. Returns a `{ setHover }` handle for the one effect (the cursor) that needs a signal beyond resize/pointer/theme/density |
 
-**Fallback chain**, per layer, cheapest-capability-first: **WASM worker**
+**Fallback chain**, per layer, most capable first: **WebGPU worker**
+(`WebGpuWorkerBackend`, Full mode with the opt-in, see below; particle
+network and starfield; drops to WASM inside the worker if it gets no
+hardware device or loses it) → **WASM worker**
 (`WasmWorkerBackend`, Full mode only, for the effects the C++ core
 implements) → **JS worker** (`OffscreenWorkerBackend`, when
 `supportsOffscreenCanvas()` passes; also what a WASM layer drops to, inside
@@ -637,6 +649,44 @@ parses the header and fails on drift, so bump `VC_ABI_VERSION` on any
 incompatible change. `SIMD` (`-msimd128`) is not enabled — add it only with
 a measured win.
 
+**WebGPU engines (opt-in).** The particle network and starfield also have
+WGSL implementations (`lib/visuals/gpu/`). The particle network runs a
+compute pass (move + bounce) and three instanced draws (links over every
+particle pair, culled in the vertex shader past the link distance; pointer
+links; particles); the starfield is two instanced draws, its twinkle a
+function of time in the vertex shader. Seeding, counts, distances and alphas
+are imported from the JS engines, so a seeded frame matches the JS one (total
+alpha within ~1% for the particle network, ~6% for the starfield, measured on
+SwiftShader). Each GPU layer renders into its own WebGPU `OffscreenCanvas` and
+blits it onto the layer's 2D canvas once per frame: a canvas can't hold both
+contexts, and keeping the layer 2D is what lets the worker swap engines
+(device lost, Full mode toggled, opt-out) exactly as it does between WASM and
+JS. That copy is the tier's main extra cost.
+
+It is **off by default** and stays that way until it is measured: Full mode
+uses it only with `localStorage.curator_visual_engine = 'webgpu'` (the
+ceiling, `lib/visuals/engineCeiling.ts`; `'js'` pins Full mode to the JS
+engines for comparisons), and only when the page's shared adapter probe finds
+a hardware adapter (`hooks/useAmbientGpu.ts`). The layers start on WASM and
+swap once the probe answers. Software (fallback) adapters are refused on the
+page and in the worker. The layers already run off the main thread, so the
+win to look for is a lower, steadier *worker* frame interval and less CPU,
+not main-thread time. `npm run bench:visual-core`'s WebGPU column is only the
+CPU side of encoding a frame against a no-op device (~2-3 µs, vs ~9-30 µs of
+WASM simulation); `npm run bench:visual-gpu -- --headed` measures real frame
+intervals per tier in the browser and says so when WebGPU didn't actually run.
+Flip `DEFAULT_VISUAL_ENGINE_CEILING` to `'webgpu'` only once that shows a
+win on mid-range hardware.
+
+**One WebGPU device per thread.** A `GPUDevice` can't be posted to a worker,
+so the minimum is one per thread, and that is what exists: the visuals worker
+holds one for every ambient layer (`loadGpuCore`), and the page holds one
+(`lib/gpu/sharedGpu.ts`: one memoized adapter request, one device per
+adapter, re-requested after a loss) that the constellation globe passes to
+`WebGPURenderer({ device })`, which never destroys a device it was given, so
+leaving and re-entering the globe reuses it. `probeGpu()` and the ambient
+opt-in share the same adapter request.
+
 **`prefers-reduced-motion` never spawns the worker** — `useVisualLayer` skips
 creating a backend at all when reduced motion is active, so there's nothing to
 isolate for an effect that won't animate. `performanceMode === 'lite'` never
@@ -658,12 +708,18 @@ each real engine — star count vs. density, particle boundary bounce, matrix
 glyph step + 30fps throttle, cursor-trail decay + particle cap — so a
 "simplification" that quietly changes wrap/decay/step behavior fails a test
 even though the protocol still shakes out fine.
+`scripts/test-visual-gpu.mjs` runs the WebGPU engines' CPU side against a
+recording fake device (`scripts/lib/fakeGpu.mjs`): buffer layouts, seeding vs.
+the JS engines, dispatch/draw counts, God Mode reallocation, the blit, device
+loss, the loader's adapter checks, and the page's shared adapter/device.
+Shader compilation and pixels need a real GPU (or SwiftShader:
+`npm run bench:visual-gpu -- --swiftshader` checks the wiring, not speed).
 `scripts/test-visual-core-wasm.mjs` runs the committed `visual-core.wasm`
 (no Emscripten needed) through the real adapter: ABI drift against
 `visual_core.h` and the CMake export list, particle links vs. an O(n²) brute
 force, counts/alpha/radius ranges and throttle timing matched against the JS
 engines, memory growth, and the loader's MIME/HTTP/ABI failure paths. All
-three run under `npm run test:unit`.
+four run under `npm run test:unit`.
 
 ### Data Model
 

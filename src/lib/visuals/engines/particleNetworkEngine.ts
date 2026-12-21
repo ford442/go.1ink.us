@@ -2,13 +2,21 @@ import type { Canvas2D, Engine, EngineInitOptions } from './types';
 import type { ThemeId } from '../../../types';
 import { DEFAULT_ACCENT_RGB } from '../constants';
 
-const LINK_DISTANCE = 118;
+// Exported (with Particle and particleCount) so the WebGPU engine
+// (`lib/visuals/gpu/particleNetworkGpuEngine.ts`) seeds and links exactly as this one does.
+export const LINK_DISTANCE = 118;
 const LINK_DISTANCE_SQ = LINK_DISTANCE * LINK_DISTANCE;
-const MOUSE_DISTANCE = 155;
+export const MOUSE_DISTANCE = 155;
 const MOUSE_DISTANCE_SQ = MOUSE_DISTANCE * MOUSE_DISTANCE;
 const MAX_PARTICLES = 110;
 
-class Particle {
+/** Particle count for a viewport: one per ~14.5k px², capped, then scaled by density (2 = God Mode). */
+export function particleCount(width: number, height: number, density: number): number {
+  const base = Math.min(Math.floor((width * height) / 14500), MAX_PARTICLES);
+  return Math.max(0, Math.round(base * density));
+}
+
+export class Particle {
   x: number;
   y: number;
   vx: number;
@@ -123,8 +131,7 @@ export class ParticleNetworkEngine implements Engine {
 
   private seed(): void {
     const isDense = this.density > 1;
-    const base = Math.min(Math.floor((this.width * this.height) / 14500), MAX_PARTICLES);
-    const count = Math.max(0, Math.round(base * this.density));
+    const count = particleCount(this.width, this.height, this.density);
     this.particles = Array.from({ length: count }, () => new Particle(this.width, this.height, isDense));
     this.grid = new SpatialGrid(this.width, this.height, LINK_DISTANCE);
   }

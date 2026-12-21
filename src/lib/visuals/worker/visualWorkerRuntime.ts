@@ -1,6 +1,7 @@
 import { createEngine } from '../engines/createEngine';
 import type { Engine, TransferableCanvas } from '../engines/types';
-import type { HostToWorkerMessage, LayerInitPayload, WorkerToHostMessage } from '../protocol';
+import type { GpuCore } from '../gpu/loadGpuCore';
+import type { HostToWorkerMessage, LayerInitPayload, WorkerFrameStats, WorkerToHostMessage } from '../protocol';
 import type { EffectKind, EngineImpl } from '../types';
 import type { VisualCore } from '../wasm/loadVisualCore';
 import { LayerEngine } from './layerEngine';
@@ -9,19 +10,50 @@ interface Layer {
   canvas: TransferableCanvas;
   effect: EffectKind;
   engine: LayerEngine;
-  /** What the host asked for; `engine.impl` is what's actually running (they differ while WASM loads, or after it fails). */
+  /** What the host asked for; `engine.impl` is what's actually running (they differ while a core loads, or after it fails). */
   requested: EngineImpl;
   running: boolean;
   /** Whether this layer's last tick() asked to keep going (false = parked until something wakes it). */
   demandsFrame: boolean;
+  /** Frame statistics since the last `takeStats()`. */
+  ticks: number;
+  tickMs: number;
 }
 
 export type PostMessageFn = (message: WorkerToHostMessage) => void;
 export type EngineFactory = (effect: LayerInitPayload['effect']) => Engine;
 export type ScheduleFrameFn = (callback: (time: number) => void) => unknown;
 export type CancelFrameFn = (handle: unknown) => void;
-/** Loads the WASM visual core. Called at most once, on the first layer that requests `'wasm'`. */
+/** Loads the WASM visual core. Called at most once, on the first layer that needs `'wasm'`. */
 export type WasmCoreLoader = () => Promise<VisualCore>;
+/** Requests the worker's WebGPU device. Called at most once, on the first layer that requests `'webgpu'`. */
+export type GpuCoreLoader = () => Promise<GpuCore>;
+
+/** Anything that hands out engines for a tier above plain JS. */
+interface EngineCore {
+  createEngine(effect: EffectKind): Engine | null;
+  onLost?(listener: (reason: string) => void): void;
+}
+
+type CoreTier = Exclude<EngineImpl, 'js'>;
+
+interface CoreSlot {
+  readonly label: string;
+  readonly loader: (() => Promise<EngineCore>) | null;
+  /** undefined: not loaded (or loading); null: failed or lost, that tier is skipped from now on. */
+  core: EngineCore | null | undefined;
+  load: Promise<void> | null;
+}
+
+/** Each request walks down its chain until a tier can run the effect. */
+const FALLBACK_CHAIN: Record<EngineImpl, readonly EngineImpl[]> = {
+  webgpu: ['webgpu', 'wasm', 'js'],
+  wasm: ['wasm', 'js'],
+  js: ['js'],
+};
+
+/** How many shared-loop frame intervals the stats keep between requests. */
+const MAX_FRAME_SAMPLES = 4096;
 
 function defaultSchedule(callback: (time: number) => void): unknown {
   if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(callback);
@@ -45,9 +77,9 @@ function defaultCancel(handle: unknown): void {
 export class VisualWorkerRuntime {
   private layers = new Map<string, Layer>();
   private loopHandle: unknown = null;
-  /** undefined: not loaded (or loading); null: failed, every layer runs JS. */
-  private wasmCore: VisualCore | null | undefined = undefined;
-  private wasmLoad: Promise<void> | null = null;
+  private readonly slots: Record<CoreTier, CoreSlot>;
+  private lastFrameTime: number | null = null;
+  private frameIntervals: number[] = [];
 
   constructor(
     private postMessage: PostMessageFn,
@@ -55,8 +87,15 @@ export class VisualWorkerRuntime {
     private scheduleFrame: ScheduleFrameFn = defaultSchedule,
     private cancelFrame: CancelFrameFn = defaultCancel,
     /** Without a loader, `'wasm'` requests run on the JS engines. */
-    private loadWasmCore: WasmCoreLoader | null = null,
-  ) {}
+    loadWasmCore: WasmCoreLoader | null = null,
+    /** Without a loader, `'webgpu'` requests start at the WASM tier. */
+    loadGpuCore: GpuCoreLoader | null = null,
+  ) {
+    this.slots = {
+      wasm: { label: 'WASM visual core', loader: loadWasmCore, core: undefined, load: null },
+      webgpu: { label: 'WebGPU visual core', loader: loadGpuCore, core: undefined, load: null },
+    };
+  }
 
   handleMessage(message: HostToWorkerMessage): void {
     switch (message.type) {
@@ -149,6 +188,8 @@ export class VisualWorkerRuntime {
       requested: payload.engine ?? 'js',
       running: true,
       demandsFrame: true,
+      ticks: 0,
+      tickMs: 0,
     };
     this.layers.set(payload.layerId, layer);
     this.postMessage({ type: 'ready', layerId: payload.layerId });
@@ -157,26 +198,31 @@ export class VisualWorkerRuntime {
   }
 
   /**
-   * Points the layer at the engine it should run now. The fallback chain
-   * inside the worker: the WASM core when requested and available, else the
-   * JS engine. While the core is still loading, a fresh layer waits (parked,
-   * drawing nothing) and a running JS layer keeps running until the swap.
+   * Points the layer at the best engine available now, walking its fallback
+   * chain (`'webgpu'` -> `'wasm'` -> `'js'`) and skipping tiers that have no
+   * loader, failed, or don't implement the effect. A tier that is still
+   * loading stops the walk: a fresh layer waits (parked, drawing nothing),
+   * a running one keeps its current engine until the swap.
    */
   private selectEngine(layerId: string, layer: Layer): void {
-    const wantsWasm = layer.requested === 'wasm' && this.loadWasmCore !== null;
-    if (wantsWasm) {
-      if (layer.engine.impl === 'wasm') return;
-      if (this.wasmCore === undefined) {
-        this.startWasmLoad();
+    for (const impl of FALLBACK_CHAIN[layer.requested]) {
+      if (impl === 'js') {
+        if (layer.engine.impl !== 'js') this.attach(layerId, layer, this.engineFactory(layer.effect), 'js');
         return;
       }
-      const wasm = this.wasmCore?.createEngine(layer.effect) ?? null;
-      if (wasm) {
-        this.attach(layerId, layer, wasm, 'wasm');
+      const slot = this.slots[impl];
+      if (!slot.loader) continue;
+      if (layer.engine.impl === impl) return;
+      if (slot.core === undefined) {
+        this.startLoad(impl);
+        return;
+      }
+      const engine = slot.core?.createEngine(layer.effect) ?? null;
+      if (engine) {
+        this.attach(layerId, layer, engine, impl);
         return;
       }
     }
-    if (layer.engine.impl !== 'js') this.attach(layerId, layer, this.engineFactory(layer.effect), 'js');
   }
 
   private attach(layerId: string, layer: Layer, engine: Engine, impl: EngineImpl): void {
@@ -185,36 +231,79 @@ export class VisualWorkerRuntime {
     this.postMessage({ type: 'engine', layerId, engine: impl });
   }
 
-  private startWasmLoad(): void {
-    const load = this.loadWasmCore;
-    if (this.wasmLoad || !load) return;
+  private startLoad(tier: CoreTier): void {
+    const slot = this.slots[tier];
+    const load = slot.loader;
+    if (slot.load || !load) return;
     // Starts the fetch now; the executor also turns a synchronous throw into a rejection.
-    this.wasmLoad = new Promise<VisualCore>((resolve) => resolve(load()))
+    slot.load = new Promise<EngineCore>((resolve) => resolve(load()))
       .then(
         (core) => {
-          this.wasmCore = core;
+          slot.core = core;
+          core.onLost?.((reason) => this.failTier(tier, reason));
         },
         (error: unknown) => {
-          this.wasmCore = null;
+          slot.core = null;
           const reason = error instanceof Error ? error.message : String(error);
-          this.postMessage({ type: 'error', message: `WASM visual core unavailable, using JS engines: ${reason}` });
+          this.postMessage({ type: 'error', message: `${slot.label} unavailable, falling back: ${reason}` });
         },
       )
-      .then(() => {
-        for (const [layerId, layer] of this.layers) {
-          if (layer.requested === 'wasm') this.selectEngine(layerId, layer);
-        }
-        this.ensureLoop();
-      });
+      .then(() => this.reselectAll());
+  }
+
+  /** A loaded tier stopped working (GPU device lost, an engine threw): move its layers down their chains. */
+  private failTier(tier: CoreTier, reason: string): void {
+    const slot = this.slots[tier];
+    if (slot.core === null) return;
+    slot.core = null;
+    this.postMessage({ type: 'error', message: `${slot.label} stopped, falling back: ${reason}` });
+    for (const layer of this.layers.values()) {
+      if (layer.engine.impl === tier) layer.engine.detach();
+    }
+    this.reselectAll();
+  }
+
+  private reselectAll(): void {
+    for (const [layerId, layer] of this.layers) {
+      if (layer.requested !== 'js') this.selectEngine(layerId, layer);
+    }
+    this.ensureLoop();
   }
 
   /** Test-only: resolves once a pending WASM core load has settled and waiting layers were re-pointed. */
   wasmSettledForTest(): Promise<void> {
-    return this.wasmLoad ?? Promise.resolve();
+    return this.slots.wasm.load ?? Promise.resolve();
+  }
+
+  /** Test-only: the same for the WebGPU core. */
+  gpuSettledForTest(): Promise<void> {
+    return this.slots.webgpu.load ?? Promise.resolve();
   }
 
   private hasFrameDemand(): boolean {
     return Array.from(this.layers.values()).some((layer) => layer.running && layer.demandsFrame);
+  }
+
+  private tickLayer(layer: Layer, time: number): void {
+    const impl = layer.engine.impl;
+    const start = performance.now();
+    try {
+      if (layer.engine.tick(time) === false) layer.demandsFrame = false;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (impl && impl !== 'js') {
+        this.failTier(impl, reason);
+      } else {
+        // Nothing below JS to fall back to: park the layer instead of throwing every frame.
+        layer.demandsFrame = false;
+        this.postMessage({ type: 'error', message: `visual engine failed: ${reason}` });
+      }
+      return;
+    }
+    if (impl) {
+      layer.ticks++;
+      layer.tickMs += performance.now() - start;
+    }
   }
 
   private ensureLoop(): void {
@@ -222,19 +311,49 @@ export class VisualWorkerRuntime {
 
     const step = (time: number) => {
       this.loopHandle = null;
+      if (this.lastFrameTime !== null && this.frameIntervals.length < MAX_FRAME_SAMPLES) {
+        this.frameIntervals.push(time - this.lastFrameTime);
+      }
+      this.lastFrameTime = time;
       for (const layer of this.layers.values()) {
-        if (!layer.running || !layer.demandsFrame) continue;
-        if (layer.engine.tick(time) === false) layer.demandsFrame = false;
+        if (layer.running && layer.demandsFrame) this.tickLayer(layer, time);
       }
       if (this.hasFrameDemand()) this.loopHandle = this.scheduleFrame(step);
+      // A parked loop restarts with a fresh interval, not one spanning the idle gap.
+      else this.lastFrameTime = null;
     };
     this.loopHandle = this.scheduleFrame(step);
+  }
+
+  /** Frame statistics since the last call, then reset. Read by the browser bench through the worker entry. */
+  takeStats(): WorkerFrameStats {
+    const intervals = this.frameIntervals.sort((a, b) => a - b);
+    this.frameIntervals = [];
+    const frames = intervals.length;
+    const stats: WorkerFrameStats = {
+      frames,
+      meanFrameMs: frames ? intervals.reduce((sum, ms) => sum + ms, 0) / frames : 0,
+      p95FrameMs: frames ? intervals[Math.min(frames - 1, Math.floor(frames * 0.95))]! : 0,
+      layers: [],
+    };
+    for (const [layerId, layer] of this.layers) {
+      stats.layers.push({
+        layerId,
+        effect: layer.effect,
+        engine: layer.engine.impl,
+        ticks: layer.ticks,
+        meanTickMs: layer.ticks ? layer.tickMs / layer.ticks : 0,
+      });
+      layer.ticks = 0;
+      layer.tickMs = 0;
+    }
+    return stats;
   }
 
   /** Test-only escape hatch: advance every running layer by one frame without a real timer. */
   tickForTest(time: number): void {
     for (const layer of this.layers.values()) {
-      if (layer.running) layer.engine.tick(time);
+      if (layer.running) this.tickLayer(layer, time);
     }
   }
 

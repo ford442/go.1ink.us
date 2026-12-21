@@ -5,11 +5,12 @@ export type EffectKind = 'starfield' | 'particleNetwork' | 'matrixRain' | 'curso
 
 /**
  * Which simulation drives a worker layer: the TypeScript engines
- * (`src/lib/visuals/engines/`) or the C++ visual core compiled to WASM
- * (`packages/visual-core/`, adapted by `src/lib/visuals/wasm/`). Main-thread
- * layers always use the TypeScript engines.
+ * (`src/lib/visuals/engines/`), the C++ visual core compiled to WASM
+ * (`packages/visual-core/`, adapted by `src/lib/visuals/wasm/`), or WGSL on
+ * the worker's WebGPU device (`src/lib/visuals/gpu/`). Main-thread layers
+ * always use the TypeScript engines.
  */
-export type EngineImpl = 'js' | 'wasm';
+export type EngineImpl = 'js' | 'wasm' | 'webgpu';
 
 export interface VisualInitOptions {
   width: number;

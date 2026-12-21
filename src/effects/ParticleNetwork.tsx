@@ -5,12 +5,13 @@ interface ParticleNetworkProps {
   isGodMode: boolean;
   /** Drive the layer with the WASM visual core (Full mode). */
   preferWasm?: boolean;
+  preferGpu?: boolean;
 }
 
-const ParticleNetwork = memo(({ isGodMode, preferWasm = false }: ParticleNetworkProps) => {
+const ParticleNetwork = memo(({ isGodMode, preferWasm = false, preferGpu = false }: ParticleNetworkProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  useVisualLayer('particleNetwork', canvasRef, { enabled: true, density: isGodMode ? 2 : 1, preferWasm });
+  useVisualLayer('particleNetwork', canvasRef, { enabled: true, density: isGodMode ? 2 : 1, preferWasm, preferGpu });
 
   return (
     <canvas

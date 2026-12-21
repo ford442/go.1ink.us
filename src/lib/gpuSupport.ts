@@ -1,21 +1,13 @@
+import { isFallbackAdapter, requestSharedAdapter } from './gpu/sharedGpu';
 import { probeWebGL } from './webglSupport';
 
 export type GpuCapability = 'webgpu' | 'webgl' | 'software' | 'none';
 
-interface GpuNavigator {
-  gpu?: {
-    requestAdapter(): Promise<{ isFallbackAdapter?: boolean } | null>;
-  };
-}
-
 export async function probeGpu(): Promise<GpuCapability> {
-  try {
-    const gpu = typeof navigator === 'undefined' ? undefined : (navigator as GpuNavigator).gpu;
-    const adapter = await gpu?.requestAdapter();
-    if (adapter && !adapter.isFallbackAdapter) return 'webgpu';
-  } catch {
-    // Continue to the WebGL probe if access to an adapter is denied.
-  }
+  // The shared adapter request never rejects; a denied adapter is null and we
+  // continue to the WebGL probe.
+  const adapter = await requestSharedAdapter();
+  if (adapter && !isFallbackAdapter(adapter)) return 'webgpu';
   const gl = probeWebGL();
   return gl.supported ? (gl.isSoftware ? 'software' : 'webgl') : 'none';
 }
