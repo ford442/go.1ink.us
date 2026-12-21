@@ -4,6 +4,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { WebGPURenderer } from 'three/webgpu';
+import { acquireSharedGpuDevice } from '../lib/gpu/sharedGpu';
 import { useBrowserContext } from '../app/context/BrowserContext';
 import { useGroundStationContext } from '../app/context/GroundStationContext';
 import { useOverlayModalContext } from '../app/context/OverlayModalContext';
@@ -120,7 +121,12 @@ export default function SystemConstellationGpu({ onFailure }: { onFailure: () =>
       <Canvas camera={{ position: [0, 8, 30], fov: 55, near: 0.1, far: 200 }} dpr={[1, 1.75]} gl={async (props) => {
         let renderer: WebGPURenderer | undefined;
         try {
-          renderer = new WebGPURenderer({ canvas: props.canvas as HTMLCanvasElement, antialias: true, alpha: false });
+          // The page's shared device (see lib/gpu/sharedGpu.ts): three never
+          // destroys a device it was handed, so leaving and re-entering the
+          // globe reuses it instead of requesting another adapter + device.
+          const device = await acquireSharedGpuDevice();
+          if (!device) throw new Error('WebGPU device unavailable');
+          renderer = new WebGPURenderer({ canvas: props.canvas as HTMLCanvasElement, antialias: true, alpha: false, device });
           rendererRef.current = renderer;
           renderer.onDeviceLost = () => { if (active.current) onFailure(); };
           renderer.onError = () => { if (active.current) onFailure(); };

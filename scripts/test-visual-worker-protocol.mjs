@@ -4,6 +4,7 @@ import { VisualWorkerRuntime } from '../src/lib/visuals/worker/visualWorkerRunti
 import { VisualWorkerClient } from '../src/lib/visuals/VisualWorkerClient.ts';
 import { OffscreenWorkerBackend } from '../src/lib/visuals/backends/OffscreenWorkerBackend.ts';
 import { WasmWorkerBackend } from '../src/lib/visuals/backends/WasmWorkerBackend.ts';
+import { WebGpuWorkerBackend } from '../src/lib/visuals/backends/WebGpuWorkerBackend.ts';
 
 // --- Fakes standing in for the browser objects the real protocol crosses ---
 
@@ -567,13 +568,15 @@ describe('WasmWorkerBackend', () => {
 
   const OPTIONS = { width: 100, height: 100, accentRgb: 'a', theme: 'cyan', density: 1 };
 
-  it('requests the wasm engine in its init payload; the JS worker backend requests js', () => {
+  it('requests the wasm engine in its init payload; the JS worker backend requests js, the WebGPU one webgpu', () => {
     const client = createFakeClient();
     new WasmWorkerBackend('particleNetwork', client).init(createFakeCanvasElement(), OPTIONS);
     new OffscreenWorkerBackend('particleNetwork', client).init(createFakeCanvasElement(), OPTIONS);
+    new WebGpuWorkerBackend('particleNetwork', client).init(createFakeCanvasElement(), OPTIONS);
 
     assert.equal(client.initLayerCalls[0].payload.engine, 'wasm');
     assert.equal(client.initLayerCalls[1].payload.engine, 'js');
+    assert.equal(client.initLayerCalls[2].payload.engine, 'webgpu');
   });
 
   it('mirrors the engine the worker reports onto the canvas as data-visual-engine', () => {
@@ -608,4 +611,197 @@ describe('WasmWorkerBackend', () => {
       engine: 'wasm',
     });
   });
+});
+
+describe('VisualWorkerRuntime engine selection (WebGPU -> WASM -> JS)', () => {
+  // Tagged fake cores: every engine they hand out records which tier made it.
+  function createTierCore(tier, effects) {
+    const engines = new Map();
+    let lost;
+    return {
+      engines,
+      loseDevice: (reason) => lost?.(reason),
+      core: {
+        effects: new Set(effects),
+        createEngine(effect) {
+          if (!effects.includes(effect)) return null;
+          const calls = [];
+          const engine = {
+            tier,
+            calls,
+            throwOnTick: false,
+            init: (...args) => calls.push(['init', ...args]),
+            resize: () => {},
+            setPointer: () => {},
+            setTheme: () => {},
+            setDensity: () => {},
+            setHover: () => {},
+            tick: (time) => {
+              if (engine.throwOnTick) throw new Error('getCurrentTexture failed');
+              calls.push(['tick', time]);
+            },
+            dispose: () => calls.push(['dispose']),
+          };
+          engines.set(effect, engine);
+          return engine;
+        },
+        onLost: (listener) => { lost = listener; },
+      },
+    };
+  }
+
+  const engineMessages = (posted) => posted.filter((m) => m.type === 'engine').map((m) => [m.layerId, m.engine]);
+
+  function setup({ gpu = createTierCore('webgpu', ['starfield', 'particleNetwork']), gpuLoader, wasmLoader } = {}) {
+    const posted = [];
+    const js = createFakeEngineFactory();
+    const wasm = createTierCore('wasm', ['starfield', 'particleNetwork', 'matrixRain']);
+    let gpuLoads = 0;
+    let wasmLoads = 0;
+    const runtime = new VisualWorkerRuntime(
+      (m) => posted.push(m),
+      js.factory,
+      () => 1,
+      () => {},
+      wasmLoader ?? (async () => { wasmLoads++; return wasm.core; }),
+      gpuLoader === null ? null : (gpuLoader ?? (async () => { gpuLoads++; return gpu.core; })),
+    );
+    const settle = async () => {
+      await runtime.gpuSettledForTest();
+      await runtime.wasmSettledForTest();
+      await runtime.gpuSettledForTest();
+    };
+    return { runtime, posted, js, wasm, gpu, settle, loads: () => ({ gpu: gpuLoads, wasm: wasmLoads }) };
+  }
+
+  it('runs a webgpu request on the GPU engine once the device is ready, without loading WASM', async () => {
+    const t = setup();
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'p', effect: 'particleNetwork', engine: 'webgpu' }) });
+    await t.settle();
+    assert.deepEqual(engineMessages(t.posted), [['p', 'webgpu']]);
+    assert.deepEqual(t.loads(), { gpu: 1, wasm: 0 });
+    assert.equal(t.gpu.engines.get('particleNetwork').calls[0][0], 'init');
+  });
+
+  it('steps down to WASM when the device request fails, reporting it once', async () => {
+    const t = setup({ gpuLoader: async () => { throw new Error('no WebGPU adapter'); } });
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'a', effect: 'starfield', engine: 'webgpu' }) });
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'b', effect: 'particleNetwork', engine: 'webgpu' }) });
+    await t.settle();
+    const errors = t.posted.filter((m) => m.type === 'error');
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].message, /WebGPU visual core unavailable.*no WebGPU adapter/);
+    assert.deepEqual(engineMessages(t.posted), [['a', 'wasm'], ['b', 'wasm']]);
+  });
+
+  it('uses WASM for an effect the GPU engines do not implement, and JS below that', async () => {
+    const t = setup();
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'm', effect: 'matrixRain', engine: 'webgpu' }) });
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'c', effect: 'cursor', engine: 'webgpu' }) });
+    await t.settle();
+    assert.deepEqual(engineMessages(t.posted).sort(), [['c', 'js'], ['m', 'wasm']]);
+  });
+
+  it('treats a missing GPU loader as a WASM request', async () => {
+    const t = setup({ gpuLoader: null });
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ engine: 'webgpu' }) });
+    await t.settle();
+    assert.deepEqual(engineMessages(t.posted), [['starfield-1', 'wasm']]);
+  });
+
+  it('moves live GPU layers down the chain when the device is lost, and never retries the GPU', async () => {
+    const t = setup();
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 's', effect: 'starfield', engine: 'webgpu' }) });
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'p', effect: 'particleNetwork', engine: 'webgpu' }) });
+    await t.settle();
+    const gpuStarfield = t.gpu.engines.get('starfield');
+
+    t.gpu.loseDevice('device lost (unknown): driver reset');
+    await t.settle();
+    assert.ok(gpuStarfield.calls.some((c) => c[0] === 'dispose'), 'the dead GPU engine is disposed');
+    assert.deepEqual(engineMessages(t.posted), [['s', 'webgpu'], ['p', 'webgpu'], ['s', 'wasm'], ['p', 'wasm']]);
+    assert.match(t.posted.find((m) => m.type === 'error').message, /WebGPU visual core stopped.*driver reset/);
+
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'late', effect: 'starfield', engine: 'webgpu' }) });
+    await t.settle();
+    assert.deepEqual(engineMessages(t.posted).at(-1), ['late', 'wasm']);
+    assert.deepEqual(t.loads(), { gpu: 1, wasm: 1 });
+  });
+
+  it('falls back the same way when a GPU engine throws mid-frame', async () => {
+    const t = setup();
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ engine: 'webgpu' }) });
+    await t.settle();
+    t.gpu.engines.get('starfield').throwOnTick = true;
+    assert.doesNotThrow(() => t.runtime.tickForTest(16));
+    await t.settle();
+    assert.deepEqual(engineMessages(t.posted), [['starfield-1', 'webgpu'], ['starfield-1', 'wasm']]);
+    t.runtime.tickForTest(32);
+    assert.ok(t.wasm.engines.get('starfield').calls.some((c) => c[0] === 'tick' && c[1] === 32));
+  });
+
+  it('keeps a running WASM layer drawing while the device loads, then swaps; and swaps back on opt-out', async () => {
+    const t = setup();
+    t.runtime.handleMessage({ type: 'init', payload: basePayload({ engine: 'wasm' }) });
+    await t.settle();
+    t.runtime.handleMessage({ type: 'setEngine', layerId: 'starfield-1', engine: 'webgpu' });
+    t.runtime.tickForTest(10);
+    assert.ok(t.wasm.engines.get('starfield').calls.some((c) => c[0] === 'tick' && c[1] === 10));
+    await t.settle();
+    t.runtime.handleMessage({ type: 'setEngine', layerId: 'starfield-1', engine: 'wasm' });
+    assert.deepEqual(engineMessages(t.posted), [['starfield-1', 'wasm'], ['starfield-1', 'webgpu'], ['starfield-1', 'wasm']]);
+    assert.ok(t.gpu.engines.get('starfield').calls.some((c) => c[0] === 'dispose'));
+  });
+
+  it('parks a JS layer whose engine throws instead of throwing every frame', () => {
+    const posted = [];
+    const runtime = new VisualWorkerRuntime((m) => posted.push(m), () => ({
+      init() {}, resize() {}, setPointer() {}, setTheme() {}, setDensity() {}, setHover() {}, dispose() {},
+      tick() { throw new Error('boom'); },
+    }), () => 1, () => {});
+    runtime.handleMessage({ type: 'init', payload: basePayload() });
+    assert.doesNotThrow(() => runtime.tickForTest(16));
+    assert.match(posted.find((m) => m.type === 'error').message, /visual engine failed: boom/);
+  });
+});
+
+describe('VisualWorkerRuntime frame stats', () => {
+  it('reports shared-loop frame intervals and per-layer tick counts, then resets', () => {
+    const frames = [];
+    const posted = [];
+    const { factory } = createFakeEngineFactory();
+    const runtime = new VisualWorkerRuntime((m) => posted.push(m), factory, (cb) => { frames.push(cb); return frames.length; }, () => {});
+    runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'a' }) });
+    runtime.handleMessage({ type: 'init', payload: basePayload({ layerId: 'b', effect: 'particleNetwork' }) });
+    for (const time of [0, 16, 32, 48, 80]) frames.shift()(time);
+
+    const stats = runtime.takeStats();
+    assert.equal(stats.frames, 4);
+    assert.equal(stats.meanFrameMs, 20);
+    assert.equal(stats.p95FrameMs, 32);
+    assert.deepEqual(stats.layers.map((l) => [l.layerId, l.effect, l.engine, l.ticks]), [
+      ['a', 'starfield', 'js', 5],
+      ['b', 'particleNetwork', 'js', 5],
+    ]);
+    assert.ok(stats.layers.every((l) => l.meanTickMs >= 0));
+
+    const next = runtime.takeStats();
+    assert.equal(next.frames, 0);
+    assert.equal(next.layers[0].ticks, 0);
+  });
+
+  it('does not count the idle gap when a parked loop restarts', () => {
+    const frames = [];
+    const runtime = new VisualWorkerRuntime(() => {}, () => ({
+      init() {}, resize() {}, setPointer() {}, setTheme() {}, setDensity() {}, setHover() {}, dispose() {},
+      tick: () => false,
+    }), (cb) => { frames.push(cb); return frames.length; }, () => {});
+    runtime.handleMessage({ type: 'init', payload: basePayload() });
+    frames.shift()(0);
+    assert.equal(frames.length, 0, 'parked');
+    runtime.handleMessage({ type: 'setPointer', layerId: 'starfield-1', x: 1, y: 1 });
+    frames.shift()(5000);
+    assert.equal(runtime.takeStats().frames, 0);
+  });
+
 });

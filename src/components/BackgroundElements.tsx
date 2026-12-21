@@ -7,6 +7,7 @@ const MatrixRain = lazy(() => import('../effects/MatrixRain'));
 import { useEffectsContext } from '../app/context/EffectsContext';
 import { useSettingsContext } from '../app/context/SettingsContext';
 import { useOverlayChromeContext } from '../app/context/OverlayChromeContext';
+import useAmbientGpu from '../hooks/useAmbientGpu';
 
 export default function BackgroundElements() {
   const { starfieldRef, deepGridRef, baseGridRef, gridSpotlightRef, flags, effectiveMode } = useEffectsContext();
@@ -17,9 +18,10 @@ export default function BackgroundElements() {
   const showParticles = flags.particleNetwork && !isMatrixMode;
   const showWarpFx = flags.warpTransition && isWarping;
   // Full mode runs the particle/starfield/matrix simulations on the C++ visual
-  // core (WASM, inside the visuals worker). Every other mode keeps the JS
-  // engines and never fetches the .wasm.
-  const preferWasm = effectiveMode === 'full';
+  // core (WASM, inside the visuals worker), or, when opted in and a hardware
+  // adapter exists, the particle network and starfield on WebGPU. Every other
+  // mode keeps the JS engines and never fetches the .wasm or the GPU chunk.
+  const { wasm: preferWasm, gpu: preferGpu } = useAmbientGpu(effectiveMode === 'full');
 
   return (
     <>
@@ -33,7 +35,7 @@ export default function BackgroundElements() {
             width: '110%',
             height: '110%'
           }}>
-            <Starfield ref={starfieldRef} preferWasm={preferWasm} />
+            <Starfield ref={starfieldRef} preferWasm={preferWasm} preferGpu={preferGpu} />
           </div>
         )}
 
@@ -51,7 +53,7 @@ export default function BackgroundElements() {
           </Suspense>
         )}
         {showParticles && (
-          <ParticleNetwork isGodMode={isGodMode} preferWasm={preferWasm} />
+          <ParticleNetwork isGodMode={isGodMode} preferWasm={preferWasm} preferGpu={preferGpu} />
         )}
 
         {flags.floatingDebris && (

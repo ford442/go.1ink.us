@@ -23,4 +23,5 @@ import './test-terminal-parser.mjs';
 import './test-transmissions.mjs';
 import './test-visual-core-wasm.mjs';
 import './test-visual-engines.mjs';
+import './test-visual-gpu.mjs';
 import './test-visual-worker-protocol.mjs';

@@ -74,7 +74,9 @@ export default defineConfig({
         // The /p/<slug>/ share pages are standalone documents for crawlers and link
         // previews, not part of the app shell: keep them out of the precache so
         // installing the PWA doesn't download them.
-        globIgnores: ['**/SystemConstellationGpu-*.js', '**/vendor-webgpu-*.js', 'p/**', 'images/og/**'],
+        // The WebGPU chunks (the constellation globe, and the ambient engines the
+        // visuals worker loads only when opted in) are for capable GPUs only.
+        globIgnores: ['**/SystemConstellationGpu-*.js', '**/vendor-webgpu-*.js', '**/loadGpuCore-*.js', 'p/**', 'images/og/**'],
         navigateFallback: '/index.html',
         // ...and make sure a navigation to one is answered by the network, not by
         // the SPA shell the fallback would otherwise hand back for any URL.

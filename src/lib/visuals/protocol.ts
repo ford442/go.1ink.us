@@ -11,7 +11,11 @@ export interface LayerInitPayload {
   accentRgb: string;
   theme: ThemeId;
   density: number;
-  /** Engine to drive the layer with; defaults to `'js'`. A `'wasm'` request falls back to `'js'` if the core can't load. */
+  /**
+   * Engine to drive the layer with; defaults to `'js'`. The worker walks down
+   * from the request: `'webgpu'` -> `'wasm'` -> `'js'`, skipping any tier that
+   * can't load or doesn't implement the effect.
+   */
   engine?: EngineImpl;
 }
 
@@ -26,6 +30,32 @@ export type HostToWorkerMessage =
   /** Re-select the engine for a live layer (e.g. Full mode toggled) without re-transferring its canvas. */
   | { type: 'setEngine'; layerId: string; engine: EngineImpl }
   | { type: 'dispose'; layerId: string };
+
+/*
+ * Frame statistics are read inside the worker, not over this protocol: the
+ * worker entry exposes `self.__visualRuntime.takeStats()` for the browser
+ * bench (scripts/bench-visual-gpu.mjs, via Playwright's worker.evaluate), so
+ * none of it ships in the page's entry chunk.
+ */
+
+export interface LayerFrameStats {
+  layerId: string;
+  effect: EffectKind;
+  engine: EngineImpl | null;
+  /** Ticks counted for this layer since the last read. */
+  ticks: number;
+  /** Mean CPU time spent inside this layer's tick(), in ms (for WebGPU, encoding + submit + blit, not GPU execution). */
+  meanTickMs: number;
+}
+
+export interface WorkerFrameStats {
+  /** Frames of the shared worker loop since the last read. */
+  frames: number;
+  /** Mean / 95th-percentile interval between shared-loop frames, in ms. A GPU-bound or overloaded worker shows here. */
+  meanFrameMs: number;
+  p95FrameMs: number;
+  layers: LayerFrameStats[];
+}
 
 export type WorkerToHostMessage =
   | { type: 'ready'; layerId: string }

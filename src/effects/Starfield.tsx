@@ -5,14 +5,15 @@ import useVisualLayer from '../hooks/useVisualLayer';
 interface StarfieldProps {
   /** Drive the layer with the WASM visual core (Full mode). */
   preferWasm?: boolean;
+  preferGpu?: boolean;
 }
 
-const Starfield = memo(forwardRef<HTMLCanvasElement, StarfieldProps>(({ preferWasm = false }, forwardedRef) => {
+const Starfield = memo(forwardRef<HTMLCanvasElement, StarfieldProps>(({ preferWasm = false, preferGpu = false }, forwardedRef) => {
   const context = useContext(OverlayChromeContext);
   const isWarping = context?.isWarping || false;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  useVisualLayer('starfield', canvasRef, { enabled: true, preferWasm });
+  useVisualLayer('starfield', canvasRef, { enabled: true, preferWasm, preferGpu });
 
   return (
     <canvas

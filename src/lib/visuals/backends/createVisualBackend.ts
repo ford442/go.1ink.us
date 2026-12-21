@@ -1,7 +1,8 @@
 import { MainThreadCanvasBackend } from './MainThreadCanvasBackend';
 import { OffscreenWorkerBackend } from './OffscreenWorkerBackend';
 import { WasmWorkerBackend } from './WasmWorkerBackend';
-import { supportsOffscreenCanvas, supportsWasmVisualCore } from '../support';
+import { WebGpuWorkerBackend } from './WebGpuWorkerBackend';
+import { supportsOffscreenCanvas, supportsWasmVisualCore, supportsWebGpuVisual } from '../support';
 import type { EffectKind, VisualBackend } from '../types';
 
 export interface VisualBackendPreference {
@@ -9,15 +10,19 @@ export interface VisualBackendPreference {
   worker: boolean;
   /** Within the worker, drive the layer with the C++ visual core when it implements this effect. */
   wasm: boolean;
+  /** Within the worker, drive the layer with the WebGPU engines when they implement this effect (they fall back to WASM, then JS). */
+  gpu?: boolean;
 }
 
 /**
- * The host-side half of the fallback chain, cheapest capability first:
- * WASM worker -> JS worker -> main-thread canvas. (The worker adds one more
- * step of its own: a WASM layer whose core fails to load runs on JS.)
+ * The host-side half of the fallback chain, most capable first:
+ * WebGPU worker -> WASM worker -> JS worker -> main-thread canvas. (Inside the
+ * worker each tier that fails to load, or loses its device, steps down the
+ * same chain without a round trip to the host.)
  */
 export function createVisualBackend(kind: EffectKind, preference: VisualBackendPreference): VisualBackend {
   if (preference.worker && supportsOffscreenCanvas()) {
+    if (preference.gpu && supportsWebGpuVisual(kind)) return new WebGpuWorkerBackend(kind);
     if (preference.wasm && supportsWasmVisualCore(kind)) return new WasmWorkerBackend(kind);
     return new OffscreenWorkerBackend(kind);
   }

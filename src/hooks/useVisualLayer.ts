@@ -25,11 +25,18 @@ export interface UseVisualLayerOptions {
    * `effectiveMode === 'full'`, so balanced/random/lite never fetch the `.wasm`.
    */
   preferWasm?: boolean;
+  /**
+   * Ask the worker to drive this layer with the WebGPU engines, falling back
+   * to WASM (if `preferWasm`) and then JS. Callers pass `useAmbientGpu`'s
+   * answer, which is false unless Full mode is on, the WebGPU tier is opted
+   * into, and the page has a hardware adapter.
+   */
+  preferGpu?: boolean;
 }
 
 /**
- * Wires a `<canvas>` to a `VisualBackend` — `WasmWorkerBackend` when the
- * caller prefers WASM, the worker-backed `OffscreenWorkerBackend` when the
+ * Wires a `<canvas>` to a `VisualBackend` — `WebGpuWorkerBackend` when the
+ * caller prefers WebGPU, `WasmWorkerBackend` when it prefers WASM, the worker-backed `OffscreenWorkerBackend` when the
  * browser supports `transferControlToOffscreen`, `MainThreadCanvasBackend`
  * otherwise — and keeps it fed with resize, pointer, theme and density
  * updates for as long as the effect is enabled.
@@ -48,7 +55,7 @@ export default function useVisualLayer(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   options: UseVisualLayerOptions = {},
 ): VisualLayerHandle {
-  const { enabled = true, density = 1, theme = 'cyan', target, preferWasm = false } = options;
+  const { enabled = true, density = 1, theme = 'cyan', target, preferWasm = false, preferGpu = false } = options;
   const prefersReducedMotion = usePrefersReducedMotion();
   const active = enabled && !prefersReducedMotion;
 
@@ -64,6 +71,7 @@ export default function useVisualLayer(
   // a worker layer re-inits onto its existing canvas and swaps engines there
   // (OffscreenWorkerBackend's reuse path sends `setEngine`).
   const wantsWasm = usesWorker && preferWasm;
+  const wantsGpu = usesWorker && preferGpu;
 
   const loopHandle = useAnimationLoop((time) => backendRef.current?.tick(time), {
     enabled: active && !usesWorker,
@@ -79,7 +87,7 @@ export default function useVisualLayer(
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const backend = createVisualBackend(effect, { worker: usesWorker, wasm: wantsWasm });
+    const backend = createVisualBackend(effect, { worker: usesWorker, wasm: wantsWasm, gpu: wantsGpu });
     backendRef.current = backend;
 
     backend.init(canvas, {
@@ -115,7 +123,7 @@ export default function useVisualLayer(
     // instead of tearing down and reinitializing the backend. Re-running init()
     // means re-transferring the canvas for a worker-backed layer, which can
     // only happen once per <canvas> element ever (see OffscreenWorkerBackend).
-  }, [effect, active, canvasRef, loopHandle, usesWorker, wantsWasm]);
+  }, [effect, active, canvasRef, loopHandle, usesWorker, wantsWasm, wantsGpu]);
 
   useEffect(() => {
     themeRef.current = theme;

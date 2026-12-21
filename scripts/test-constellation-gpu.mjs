@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { probeGpu } from '../src/lib/gpuSupport.ts';
+import { resetSharedGpuForTest } from '../src/lib/gpu/sharedGpu.ts';
 import { globePosition, globeSnapshot, GLOBE_RADIUS } from '../src/lib/orbitalGlobe.ts';
 import { EARTH_RADIUS_KM, ecefToEci, gmst, stationFrame, PRESET_STATIONS } from '../src/ground/index.ts';
 
@@ -8,7 +9,7 @@ describe('constellation GPU capability', () => {
   it('prefers a hardware WebGPU adapter and falls back on rejection or software', async () => {
     const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
     const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
-    const setGpu = (requestAdapter) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { requestAdapter } } });
+    const setGpu = (requestAdapter) => (resetSharedGpuForTest(), Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { requestAdapter } } }));
     const setRenderer = (renderer) => Object.defineProperty(globalThis, 'document', {
       configurable: true,
       value: { createElement: () => ({ getContext: () => renderer && ({
