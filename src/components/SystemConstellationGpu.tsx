@@ -10,7 +10,8 @@ import { useOverlayModalContext } from '../app/context/OverlayModalContext';
 import { buildConstellationLayout } from '../lib/constellationLayout';
 import type { ConstellationNode } from '../lib/constellationLayout';
 import { GLOBE_RADIUS, globePosition, globeSnapshot } from '../lib/orbitalGlobe';
-import { projectsToTracks } from '../lib/orbitalOps';
+import { needsOrbitCore, projectsToTracks } from '../lib/orbitalOps';
+import useOrbitCore from '../hooks/useOrbitCore';
 import soundSystem from '../lib/SoundSystem';
 import type { EnhancedProject } from '../types';
 import useOrbitalClock from './OrbitalOps/useOrbitalClock';
@@ -21,7 +22,8 @@ import ConstellationOrbitalOverlay from './OrbitalOps/ConstellationOrbitalOverla
 function Globe({ projects, onSelectProject }: { projects: EnhancedProject[]; onSelectProject: (project: EnhancedProject) => void }) {
   const { frame } = useGroundStationContext();
   const now = useOrbitalClock(1000);
-  const tracks = useMemo(() => projectsToTracks(projects), [projects]);
+  const core = useOrbitCore(useMemo(() => needsOrbitCore(projects), [projects]));
+  const tracks = useMemo(() => projectsToTracks(projects, core), [projects, core]);
   const nodes = useMemo(() => buildConstellationLayout(projects), [projects]);
   const snapshot = useMemo(() => globeSnapshot(frame, tracks, now), [frame, tracks, now]);
   const controlsRef = useRef<ElementRef<typeof OrbitControls> | null>(null);

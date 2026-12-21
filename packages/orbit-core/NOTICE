@@ -1,0 +1,51 @@
+orbit-core — provenance and third-party notices
+===============================================
+
+Algorithm
+---------
+src/sgp4.cpp and src/tle.cpp implement SGP4/SDP4 as published in
+
+  D. A. Vallado, P. Crawford, R. Hujsak, T. S. Kelso,
+  "Revisiting Spacetrack Report #3", AIAA 2006-6753 (2006),
+
+whose reference implementation (sgp4unit.cpp, D. Vallado, 2015 revision) is
+published on CelesTrak as companion code to Vallado, "Fundamentals of
+Astrodynamics and Applications". That distribution carries no explicit
+license; its terms were not re-checked when this port was written (CelesTrak
+was unreachable from the build environment), so confirm them before relying
+on anything beyond the published algorithm.
+
+This port was written from the MIT-licensed, line-by-line Python port of that
+code in python-sgp4, whose notice follows. It keeps the reference's
+structure, variable names and order of floating-point operations so the
+verification output reproduces; differences are listed at the top of
+src/sgp4.cpp.
+
+  python-sgp4 — https://github.com/brandon-rhodes/python-sgp4
+  The MIT License (MIT)
+  Copyright © 2012–2016 Brandon Rhodes
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Test data
+---------
+test/SGP4-VER.TLE and test/tcppver.out are the verification TLEs and the
+reference implementation's output for them, from the AIAA 2006-6753 companion
+material (as redistributed with python-sgp4). They are unmodified;
+.gitattributes keeps their line endings as published.

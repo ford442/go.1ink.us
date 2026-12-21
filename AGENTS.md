@@ -20,7 +20,8 @@ This is a single-page application (SPA) built with modern React patterns, served
 | Map View | react-force-graph-2d | ^1.29.1 |
 | Linting | ESLint | ^9.39.1 |
 | Types | TypeScript (100% of `src/` — see TypeScript Migration) | ^7.0.2 |
-| WASM visual core (optional) | C++20 via Emscripten + CMake (`packages/visual-core/`; prebuilt `.wasm` committed) | Emscripten 4.0.15 (pinned in `packages/visual-core/EMSDK_VERSION`) |
+| WASM visual core (optional) | C++20 via Emscripten + CMake (`packages/visual-core/`; prebuilt `.wasm` committed) | Emscripten 4.0.15 (pinned in `packages/visual-core/EMSDK_VERSION`, shared by every C++ package) |
+| WASM orbit core (SGP4) | C++20 via Emscripten + CMake (`packages/orbit-core/`; prebuilt `.wasm` committed) | same pin |
 | Deployment | Python + Paramiko (SFTP) | - |
 | Deployment | Python (HTTP upload to storage.noahcohn.com) | - |
 
@@ -43,7 +44,7 @@ go.1ink.us/
 ├── tsconfig.json              # TypeScript config (see TypeScript Migration below)
 ├── AGENTS.md                  # Project architecture and contributor guidance
 ├── README.md                  # Project overview and setup
-├── .clangd                    # Points clangd at packages/visual-core/build/compile_commands.json (C++ only)
+├── .clangd                    # Points clangd at each C++ package's build/compile_commands.json (C++ only)
 ├── assets-source/             # Source images for optimized project assets
 ├── e2e/                       # Playwright smoke, accessibility, and keyboard tests
 ├── packages/visual-core/      # C++ simulation core for the WASM visuals backend (see Ambient visuals)
@@ -51,6 +52,10 @@ go.1ink.us/
 │   ├── EMSDK_VERSION          # Pinned Emscripten version (CI + build:wasm)
 │   ├── include/visual_core.h  # C API + draw-list ABI (mirrored in src/lib/visuals/wasm/visualCoreAbi.ts)
 │   └── src/*.cpp, *.h         # Particle network, starfield, matrix rain ports
+├── packages/orbit-core/       # C++ SGP4/SDP4 propagator for Orbital Ops (see Ground station / Orbital Ops)
+│   ├── include/orbit_core.h   # C API (mirrored in src/lib/orbitCore/orbitCoreAbi.ts)
+│   ├── src/sgp4.cpp, tle.cpp  # Port of the Vallado et al. (AIAA 2006-6753) reference; see NOTICE
+│   └── test/                  # SGP4-VER.TLE + tcppver.out, the published verification set
 ├── public/                    # Static assets, PWA icons, project images, 1200×630 share images (images/og/), looping clips (videos/)
 ├── scripts/                   # Deployment, validation, build, and unit-test scripts
 ├── src/                       # Source code
@@ -76,14 +81,16 @@ go.1ink.us/
 
 ## Build and Development Commands
 
-**Compile pipeline:** The JS app has **no** `compile_commands.json`, CMake, or native toolchain: its sole compile step is **Vite 7** (Rollup for production). Never add a root `compile_commands.json` pointing at `src/` — clangd would fight Vite. The one C++ package, `packages/visual-core/`, has its own CMake build and *does* generate `compile_commands.json` (gitignored, in `packages/visual-core/build/`, where the root `.clangd` points). Its output, `src/lib/visuals/wasm/visual-core.wasm`, is committed prebuilt, so `npm run build` works on a machine without Emscripten.
+**Compile pipeline:** The JS app has **no** `compile_commands.json`, CMake, or native toolchain: its sole compile step is **Vite 7** (Rollup for production). Never add a root `compile_commands.json` pointing at `src/` — clangd would fight Vite. The two C++ packages, `packages/visual-core/` and `packages/orbit-core/`, each have their own CMake build and *do* generate `compile_commands.json` (gitignored, in `packages/<name>/build/`, where the root `.clangd` points per package). Their outputs, `src/lib/visuals/wasm/visual-core.wasm` and `src/lib/orbitCore/orbit-core.wasm`, are committed prebuilt, so `npm run build` works on a machine without Emscripten. They are separate modules on purpose: each is fetched only by the feature that uses it, so neither grows the other.
 
 ```bash
 # Rebuild the WASM visual core after changing packages/visual-core (needs the pinned Emscripten
 # on PATH: source emsdk_env.sh). Runs, in effect:
 #   emcmake cmake -S packages/visual-core -B packages/visual-core/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 #   cmake --build packages/visual-core/build
-# then copies visual_core.wasm to src/lib/visuals/wasm/visual-core.wasm (commit it).
+# then copies visual_core.wasm to src/lib/visuals/wasm/visual-core.wasm (commit it); the same
+# for packages/orbit-core -> src/lib/orbitCore/orbit-core.wasm. Name a package to build just one:
+#   npm run build:wasm -- orbit-core
 npm run build:wasm
 
 # IDE-only, no Emscripten: native configure with the host compiler, just for clangd's compile_commands.json
@@ -150,7 +157,7 @@ the `ci-refs/heads/main` concurrency group with pushes, so deploys never race.
 Scheduled workflows only run from the default branch, and GitHub disables them
 after 60 days without repo activity.
 
-`.github/workflows/wasm.yml` is an **optional** job that only runs when `packages/visual-core/**` or the WASM adapter changes: it installs the pinned Emscripten, runs `npm run build:wasm`, and fails if the committed `visual-core.wasm` differs from what the sources build (the build is byte-for-byte deterministic for a given Emscripten version). Don't make it a required check — path filtering means it doesn't report on unrelated PRs.
+`.github/workflows/wasm.yml` is an **optional** job that only runs when a C++ package (`packages/visual-core/**`, `packages/orbit-core/**`) or its WASM adapter changes: it installs the pinned Emscripten, runs `npm run build:wasm`, fails if either committed `.wasm` differs from what the sources build (each build is byte-for-byte deterministic for a given Emscripten version), then runs `npm run test:unit` (including the SGP4 verification set) against the fresh binaries. Don't make it a required check — path filtering means it doesn't report on unrelated PRs. The main CI's `test:unit` runs the same verification against the committed binary on every PR.
 
 ---
 
@@ -168,13 +175,14 @@ Production build enforces an **initial JS gzip budget of 132 KB** (entry + modul
 | `MatrixRain` | Matrix mode enabled |
 | `OmniPalette` / `Screensaver` / `ShortcutCheatsheet` | First open / idle / cheatsheet |
 | `MissionControlPanel` | Mission Control opened (Omni, `ops` terminal command, or `SystemOverlays`) |
-| `OrbitalOpsPanel` + `orbitalOps` (propagator/pass half of `src/ground/`) | Orbital Ops opened (Omni, `orbital` command), or first `passes`/`horizon`/`station` command (`orbitalTerminal`) |
+| `OrbitalOpsPanel` + `orbitalOps` (propagator/pass half of `src/ground/`, plus the orbit-core adapter; Rollup may name this shared chunk after `orbitCoreStore`) | Orbital Ops opened (Omni, `orbital` command), or first `passes`/`horizon`/`station` command (`orbitalTerminal`) |
 | `ConstellationOrbitalOverlay` | Constellation view opened (HUD over 3D, pass table under the 2D fallback) |
 | `EmptyState` | A search/filter matches nothing |
 | `ProjectRequirementsBadge` + `capabilities` | A rendered project declares `requires` (the eager `ProjectRequirementsBadge` wrapper in `ProjectMetaBadges.tsx` renders nothing otherwise). `capabilities` (feature detection + `CAPABILITY_LABELS`) is shared with the lazy quick view |
 | `ProjectBuildLinks` | A rendered project has a `testUrl` |
 | `vendor-motion` (`framer-motion`) | Only with `ShortcutCheatsheet` — no longer on the critical path |
 | `loadVisualCore` (WASM adapter) + `visual-core-*.wasm` (~10 KB gzip) | Imported/fetched by the visuals worker on the first layer that requests the WASM core (Full mode only). The `.wasm` is never preloaded (the budget script fails if `index.html` references one) and never precached by the service worker; a runtime cache rule keeps it after first use |
+| `orbit-core-*.wasm` (~20 KB gzip; adapter ships in the `orbitalOps` chunk) | Fetched once per page by `lib/orbitCore/orbitCoreStore.ts` when Orbital Ops, the constellation overlays or the `passes`/`horizon` commands run *and* the catalog has a TLE orbit (`needsOrbitCore`). Same rules: never preloaded, never precached, runtime-cached after first use. Until it arrives (or if it fails) tracks stay Keplerian+J2 |
 
 `vite.config.ts` sets `manualChunks` for `vendor-react` and `vendor-motion`, `sourcemap: false` in prod, and `reportCompressedSize: true`. `react-force-graph-2d` ships inside the lazy `SystemMap` chunk (not preloaded).
 
@@ -466,6 +474,7 @@ eventually cost.
 | `useVoiceCommand` | Web Speech API wrapper for voice-driven theme/search/layout/lockdown commands |
 | `useCardMotion` | `true` only when card motion is opted into (explicit Full / Random roll) and reduced motion is off; gates the idle float, hover lift, sibling blur/dim and title scramble |
 | `useAudioWaveform` | Shared canvas waveform-drawing loop used by both `AudioVisualizer` components (see below) |
+| `useOrbitCore` | The SGP4 orbit core once loaded, else `null`; starts the one-off fetch only when `enabled` (pass `needsOrbitCore(projects)`). Lazy chunks only — the store references the `.wasm` |
 
 ### Terminal, Omni Palette, and Map View
 
@@ -854,13 +863,19 @@ zenith unit vector once. The per-frame test is then `isAboveHorizon()`: three
 subtracts, a dot product, one square root, one compare — cheap enough to fold
 into an existing per-satellite loop without a second pass over the data.
 
-**Propagator swap.** Everything downstream of `SatellitePropagator` is
-model-agnostic. The built-in Keplerian+J2 model is fine for footprints and for
-shortlisting passes, but it is *not* SGP4: quoting AOS times to the minute
-against reference tools needs a real SGP4 behind `propagatorFromFunction()` (or
-by replacing the body of `propagatorFromTle()`). The pass search refines
-crossings by bisection to sub-second precision, so prediction accuracy is
-bounded by the propagator, not by the search.
+**Propagators.** Everything downstream of `SatellitePropagator` is
+model-agnostic. Two implementations exist: the built-in Keplerian+J2 model
+(`propagator.ts`, `propagatorFromTle()`), fine for footprints and for
+shortlisting passes but *not* SGP4; and real SGP4/SDP4 from the WASM orbit
+core (`packages/orbit-core`, adapter in `lib/orbitCore/`), which reproduces the
+Vallado et al. verification output and is what TLE orbits use in Orbital Ops
+(see below). The pass search refines crossings by bisection to sub-second
+precision, so prediction accuracy is bounded by the propagator, not by the
+search. A propagator may also implement the optional batch
+`propagateMany(fromMs, stepMs, count)`; call `sampleStates()`, which falls back
+to `propagate()` (the SGP4 adapter crosses into WASM once per batch). SGP4
+output is TEME; `eciToEcef` with the IAU-82 `gmst()` is the matching rotation
+(polar motion ignored).
 
 **Geolocation is strictly opt-in.** `requestGeolocationStation()` is the only
 code that touches `navigator.geolocation`, it is never called at import time,
@@ -868,7 +883,7 @@ and it rejects rather than falling back to a default location so a refused
 permission leaves the current station untouched.
 
 ```bash
-npm run test:unit   # includes scripts/test-ground-station.mjs + test-orbital-ops.mjs
+npm run test:unit   # includes test-ground-station.mjs, test-orbital-ops.mjs, test-orbit-core-wasm.mjs
 ```
 
 **Why `ellipsoid.ts` is separate.** `useGroundStation` builds the default
@@ -892,17 +907,25 @@ carry demo orbits (fictional; the TLE uses an 99xxx catalog number).
 | Piece | Role |
 |-------|------|
 | `lib/validateOrbit.ts` | Orbit payload validation (ranges, perigee > 100 km, TLE length/checksum/catalog-number) |
-| `lib/orbitalOps.ts` | Pure glue: projects -> propagators (`projectsToTracks`), merged pass table, look-angle rows, footprint ring, ground track, approximate-time formatting, terminal reports |
+| `lib/orbitalOps.ts` | Pure glue: projects -> propagators (`projectsToTracks(projects, core?)`), merged pass table, look-angle rows, footprint ring, ground track, model-aware time formatting and footnotes (`formatPassClock`/`formatPassCountdown`/`modelNote`), terminal reports |
+| `lib/orbitCore/` | SGP4 orbit-core adapter: `orbitCoreAbi.ts` (mirror of `orbit_core.h`), `loadOrbitCore.ts` (fetch/instantiate, ABI check, per-TLE memoized satellites, `SatellitePropagator` wrapper), `orbitCoreStore.ts` (load once per page; `null` on failure), the prebuilt `orbit-core.wasm` |
+| `components/OrbitalOps/tracks.ts` | `useOrbitalTracks()`: catalog tracks, Keplerian at once, re-rendered once onto SGP4 when the core loads |
 | `lib/orbitalTerminal.ts` | Lazy bodies of `station` / `passes` / `horizon` |
 | `hooks/useGroundStation.ts` + `GroundStationContext` | Active station (defaults to the first preset), frame, geolocation status |
 | `components/OrbitalOps/OrbitalOpsPanel.tsx` | Dialog: station picker, look angles, polar sky plot, footprint/ground-track map, 24h pass table |
 | `components/OrbitalOps/ConstellationOrbitalOverlay.tsx` | `hud` over the 3D constellation; `table` under the 2D fallback |
 
-- **Times are approximate on purpose.** Predicted times are rounded to 5
-  minutes and shown with `≈` plus `MODEL_DISCLAIMER`, because the propagator
-  is Keplerian+J2, not SGP4. A real catalog TLE should get an SGP4 behind the
-  existing `SatellitePropagator` interface (`orbitToPropagator()` is the one
-  place to swap) before anything quotes times more precisely.
+- **Precision follows the model.** TLE orbits run on SGP4 once the orbit core
+  has loaded (`orbitToPropagator()` / `projectsToTracks()` take the core;
+  every `OrbitalTrack` and `PassRow` carries `model: 'sgp4' | 'keplerian'`).
+  SGP4 times are shown to the nearest minute with no `≈`; Keplerian ones
+  (`elements` orbits — not TLE mean elements, so never fed to SGP4 — and TLEs
+  until the core arrives or if it can't load) stay rounded to 5 minutes with
+  `≈`. The footnote comes from `modelNote(tracks, now)`: `MODEL_DISCLAIMER`,
+  `SGP4_NOTE` plus the oldest TLE's age (SGP4 is exact to the reference, so
+  the remaining error is the TLE's own and grows with its age), or
+  `MIXED_MODEL_NOTE`. The terminal commands wait up to 4 s for the core, then
+  answer with Keplerian.
 - **Lite mode / no WebGL** render the station picker and pass table only (plain
   DOM, no SVG plots, 30 s clock tick); the constellation's 2D fallback shows
   the pass table under the map rather than nothing.

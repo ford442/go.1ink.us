@@ -1,0 +1,9 @@
+# Prebuilt WebAssembly cores (npm run build:wasm): binary, never diffed or
+# normalised, so CI's byte-for-byte freshness check compares what was built.
+*.wasm binary
+
+# The SGP4 verification set (Vallado et al.) is compared field by field by
+# scripts/test-orbit-core-wasm.mjs; keep the files exactly as published
+# (SGP4-VER.TLE has CRLF line ends on some lines).
+packages/orbit-core/test/SGP4-VER.TLE -text
+packages/orbit-core/test/tcppver.out -text

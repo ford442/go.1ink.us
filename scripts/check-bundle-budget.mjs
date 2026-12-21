@@ -90,7 +90,7 @@ async function main() {
 
   const wasmFiles = allAssets.filter((name) => name.endsWith('.wasm')).sort();
   if (wasmFiles.length > 0) {
-    console.log('--- WASM (worker-fetched in Full mode; not in the initial budget) ---');
+    console.log('--- WASM (fetched on demand: visual core in Full mode, orbit core by Orbital Ops; not in the initial budget) ---');
     for (const name of wasmFiles) {
       const raw = await readFile(join(ASSETS, name));
       console.log(`  ${name}: ${fmt(raw.length)} raw, ${fmt(gzipSize(raw))} gzip`);

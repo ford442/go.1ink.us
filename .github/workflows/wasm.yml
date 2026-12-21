@@ -1,9 +1,9 @@
-name: WASM visual core
+name: WASM cores
 
-# Optional job: only runs when the C++ visual core or its adapter changes.
-# `npm run build` never needs Emscripten (the prebuilt
-# src/lib/visuals/wasm/visual-core.wasm is committed), so the main CI
-# workflow doesn't either. Don't mark this check as required in branch
+# Optional job: only runs when a C++ package (packages/visual-core,
+# packages/orbit-core) or its TypeScript adapter changes. `npm run build`
+# never needs Emscripten (the prebuilt .wasm files are committed), so the main
+# CI workflow doesn't either. Don't mark this check as required in branch
 # protection: path filtering means it won't report on unrelated PRs.
 
 on:
@@ -11,17 +11,23 @@ on:
     branches: [main]
     paths:
       - 'packages/visual-core/**'
+      - 'packages/orbit-core/**'
       - 'src/lib/visuals/wasm/**'
+      - 'src/lib/orbitCore/**'
       - 'scripts/build-wasm.mjs'
       - 'scripts/test-visual-core-wasm.mjs'
+      - 'scripts/test-orbit-core-wasm.mjs'
       - '.github/workflows/wasm.yml'
   pull_request:
     branches: [main]
     paths:
       - 'packages/visual-core/**'
+      - 'packages/orbit-core/**'
       - 'src/lib/visuals/wasm/**'
+      - 'src/lib/orbitCore/**'
       - 'scripts/build-wasm.mjs'
       - 'scripts/test-visual-core-wasm.mjs'
+      - 'scripts/test-orbit-core-wasm.mjs'
       - '.github/workflows/wasm.yml'
 
 concurrency:
@@ -32,8 +38,8 @@ permissions:
   contents: read
 
 jobs:
-  visual-core:
-    name: Build visual core, check the prebuilt .wasm is fresh
+  wasm-cores:
+    name: Build the WASM cores, check the prebuilt .wasm files are fresh
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +55,8 @@ jobs:
           path: ~/emsdk
           key: emsdk-${{ runner.os }}-${{ hashFiles('packages/visual-core/EMSDK_VERSION') }}
 
-      - name: Install pinned Emscripten (packages/visual-core/EMSDK_VERSION)
+      # One pin for every package (packages/visual-core/EMSDK_VERSION).
+      - name: Install pinned Emscripten
         run: |
           version="$(cat packages/visual-core/EMSDK_VERSION)"
           if [ ! -x ~/emsdk/emsdk ]; then
@@ -60,19 +67,25 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the visual core
+      - name: Build every C++ package
         run: |
           source ~/emsdk/emsdk_env.sh
           npm run build:wasm
 
-      # The build is deterministic for a given Emscripten version (no paths or
-      # timestamps end up in the binary), so any difference means the committed
-      # prebuilt is stale relative to the C++ sources.
-      - name: Committed visual-core.wasm matches the sources
+      # Each build is deterministic for a given Emscripten version (no paths
+      # or timestamps end up in the binary), so any difference means a
+      # committed prebuilt is stale relative to its C++ sources.
+      - name: Committed .wasm files match the sources
         run: |
-          if ! git diff --quiet -- src/lib/visuals/wasm/visual-core.wasm; then
-            echo "::error file=src/lib/visuals/wasm/visual-core.wasm::Stale prebuilt. Run npm run build:wasm (Emscripten $(cat packages/visual-core/EMSDK_VERSION)) and commit the result."
-            exit 1
-          fi
+          stale=0
+          for wasm in src/lib/visuals/wasm/visual-core.wasm src/lib/orbitCore/orbit-core.wasm; do
+            if ! git diff --quiet -- "$wasm"; then
+              echo "::error file=$wasm::Stale prebuilt. Run npm run build:wasm (Emscripten $(cat packages/visual-core/EMSDK_VERSION)) and commit the result."
+              stale=1
+            fi
+          done
+          exit "$stale"
 
+      # Includes the SGP4 verification set (scripts/test-orbit-core-wasm.mjs)
+      # against the freshly built binaries.
       - run: npm run test:unit

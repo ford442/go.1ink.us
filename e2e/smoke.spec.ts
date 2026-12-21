@@ -245,18 +245,28 @@ test('transmissions panel displays dispatches and opens quick view on click', as
 
 
 test('orbital ops panel and terminal pass table work from a preset station', async ({ page }) => {
+  const wasmRequests: string[] = [];
+  page.context().on('request', (request) => {
+    if (request.url().endsWith('.wasm')) wasmRequests.push(request.url());
+  });
   await page.goto('/');
+  expect(wasmRequests).toEqual([]);
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '`' })));
   const terminalInput = page.getByRole('textbox', { name: 'Terminal command input' });
   await terminalInput.fill('passes');
   await terminalInput.press('Enter');
   await expect(page.getByText(/PASS TABLE · GREENWICH, UK/)).toBeVisible();
+  // The catalog mixes one TLE orbit (now on SGP4 from the lazily fetched
+  // orbit core) with element orbits (still Keplerian), so the note says so.
+  await expect(page.getByText(/SGP4 for TLE nodes/).first()).toBeVisible();
+  expect(wasmRequests.filter((url) => /\/orbit-core-[^/]+\.wasm$/.test(url))).toHaveLength(1);
 
   await terminalInput.fill('orbital');
   await terminalInput.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Orbital Ops' });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('table')).toBeVisible();
+  await expect(panel.getByText(/SGP4 for TLE nodes/)).toBeVisible();
   await panel.getByLabel('Ground Station').selectOption('reykjavik');
   await expect(panel.getByText(/REYKJAVÍK, ICELAND/)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -278,7 +288,7 @@ test('full mode drives the starfield and particle network with the WASM visual c
   expect(errors.filter((text) => text.includes('visuals worker'))).toEqual([]);
 });
 
-test('balanced mode keeps the JS engines and never fetches the WASM visual core', async ({ page }) => {
+test('balanced mode keeps the JS engines and never fetches a WASM core', async ({ page }) => {
   const wasmRequests: string[] = [];
   // Context-level, so requests from the visuals worker are seen as well as the page's.
   page.context().on('request', (request) => {

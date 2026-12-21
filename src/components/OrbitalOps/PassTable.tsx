@@ -1,9 +1,8 @@
 import { compassPoint } from '../../ground';
 import {
-  MODEL_DISCLAIMER,
-  formatApproxClock,
-  formatApproxCountdown,
   formatDurationMinutes,
+  formatPassClock,
+  formatPassCountdown,
   type PassRow,
 } from '../../lib/orbitalOps';
 
@@ -11,6 +10,8 @@ interface PassTableProps {
   rows: readonly PassRow[];
   now: number;
   stationName: string;
+  /** Model footnote for the tracks behind the table (`modelNote`). */
+  note: string;
   onSelectProject?: (projectId: number) => void;
 }
 
@@ -19,7 +20,7 @@ interface PassTableProps {
  * lite mode and when the constellation falls back from WebGL — so it is
  * plain DOM with no canvas, SVG, or animation.
  */
-export default function PassTable({ rows, now, stationName, onSelectProject }: PassTableProps) {
+export default function PassTable({ rows, now, stationName, note, onSelectProject }: PassTableProps) {
   return (
     <div className="flex flex-col gap-2">
       {rows.length === 0 ? (
@@ -62,15 +63,15 @@ export default function PassTable({ rows, now, stationName, onSelectProject }: P
                         </span>
                       )}
                     </th>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-accent-200">{formatApproxClock(row.start)}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap text-accent-200">{formatPassClock(row.start, row.model)}</td>
                     <td className={`px-2 py-1.5 ${isUp ? 'text-green-400' : 'text-gray-400'}`}>
-                      {isUp ? 'OVERHEAD' : formatApproxCountdown(row.start, now)}
+                      {isUp ? 'OVERHEAD' : formatPassCountdown(row.start, now, row.model)}
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-gray-200">{Math.round(row.maxElevationDeg)}°</td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-gray-400">
                       {compassPoint(row.startAzimuthDeg)}→{compassPoint(row.endAzimuthDeg)}
                     </td>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-gray-400">{formatDurationMinutes(row.durationSec)}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap text-gray-400">{formatDurationMinutes(row.durationSec, row.model)}</td>
                   </tr>
                 );
               })}
@@ -78,7 +79,7 @@ export default function PassTable({ rows, now, stationName, onSelectProject }: P
           </table>
         </div>
       )}
-      <p className="text-[9px] font-mono text-accent-500/50 tracking-wide">{MODEL_DISCLAIMER}</p>
+      <p className="text-[9px] font-mono text-accent-500/50 tracking-wide">{note}</p>
     </div>
   );
 }

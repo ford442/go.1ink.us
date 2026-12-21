@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { compassPoint } from '../../ground';
-import { formatApproxCountdown } from '../../lib/orbitalOps';
+import { formatPassCountdown } from '../../lib/orbitalOps';
 import { useGroundStationContext } from '../../app/context/GroundStationContext';
 import { useOverlayChromeContext } from '../../app/context/OverlayChromeContext';
 import { useOverlayModalContext } from '../../app/context/OverlayModalContext';
@@ -24,7 +24,7 @@ export default function ConstellationOrbitalOverlay({ variant }: ConstellationOr
   const { setIsOrbitalOpsOpen } = useOverlayChromeContext();
   const { handleProjectSelect } = useOverlayModalContext();
   const now = useOrbitalClock(variant === 'hud' ? 1000 : 30000);
-  const { tracks, passes, looks } = useOrbitalSnapshot(frame, now, { maxRows: variant === 'hud' ? 12 : 6 });
+  const { tracks, passes, looks, note } = useOrbitalSnapshot(frame, now, { maxRows: variant === 'hud' ? 12 : 6 });
   const [selectedId, setSelectedId] = useState<number | null>(() => tracks[0]?.projectId ?? null);
 
   if (tracks.length === 0) return null;
@@ -53,7 +53,7 @@ export default function ConstellationOrbitalOverlay({ variant }: ConstellationOr
           </h3>
           {openPanelButton}
         </div>
-        <PassTable rows={passes} now={now} stationName={station.name} onSelectProject={openProject} />
+        <PassTable rows={passes} now={now} stationName={station.name} note={note} onSelectProject={openProject} />
       </section>
     );
   }
@@ -99,7 +99,7 @@ export default function ConstellationOrbitalOverlay({ variant }: ConstellationOr
         {nextPass
           ? nextPass.start.getTime() <= now
             ? `PASS IN PROGRESS · MAX ${Math.round(nextPass.maxElevationDeg)}°`
-            : `NEXT PASS ${formatApproxCountdown(nextPass.start, now)} · MAX ${Math.round(nextPass.maxElevationDeg)}°`
+            : `NEXT PASS ${formatPassCountdown(nextPass.start, now, nextPass.model)} · MAX ${Math.round(nextPass.maxElevationDeg)}°`
           : 'NO PASS IN 24H'}
       </div>
     </div>
