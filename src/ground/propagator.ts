@@ -29,6 +29,26 @@ export interface SatellitePropagator {
   name: string;
   /** Returns null when the model cannot produce a state (decayed, out of range). */
   propagate(date: Date | number): OrbitState | null;
+  /**
+   * Optional batch form: `count` states at `fromMs`, `fromMs + stepMs`, …
+   * (null where the model has none). Propagators backed by a native core
+   * implement it to cross into the core once instead of once per sample;
+   * call `sampleStates`, which falls back to `propagate`.
+   */
+  propagateMany?(fromMs: number, stepMs: number, count: number): (OrbitState | null)[];
+}
+
+/** Evenly spaced states, through `propagateMany` when the propagator has it. */
+export function sampleStates(
+  satellite: SatellitePropagator,
+  fromMs: number,
+  stepMs: number,
+  count: number
+): (OrbitState | null)[] {
+  if (satellite.propagateMany) return satellite.propagateMany(fromMs, stepMs, count);
+  const states: (OrbitState | null)[] = [];
+  for (let i = 0; i < count; i += 1) states.push(satellite.propagate(fromMs + i * stepMs));
+  return states;
 }
 
 /** Classical orbital elements, mean at `epoch`. */

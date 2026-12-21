@@ -7,11 +7,12 @@ import { projectPages } from './vite-plugins/projectPages'
 import { projectSchema } from './vite-plugins/projectSchema'
 
 // Build pipeline: Vite 7 + Rollup (see AGENTS.md). The JS app has no
-// compile_commands.json or CMake. The one native toolchain in the repo is the
-// optional C++ visual core (packages/visual-core, `npm run build:wasm`), whose
-// prebuilt src/lib/visuals/wasm/visual-core.wasm is committed. Vite only sees it
-// as an asset (`new URL('./visual-core.wasm', import.meta.url)` inside the visuals
-// worker), so this build never needs Emscripten.
+// compile_commands.json or CMake. The one native toolchain in the repo builds
+// the optional C++ packages (`npm run build:wasm`): the visual core
+// (packages/visual-core) and the SGP4 orbit core (packages/orbit-core), whose
+// prebuilt .wasm files are committed under src/. Vite only sees them as assets
+// (`new URL('./<name>.wasm', import.meta.url)` inside the visuals worker and the
+// lazy Orbital Ops code), so this build never needs Emscripten.
 
 const LAZY_VENDOR_CHUNKS = /vendor-force-graph|vendor-three|vendor-webgpu|MatrixRain|SystemMap|SystemConstellation|HoloTerminal|OmniPalette|Screensaver|ShortcutCheatsheet|LoadoutsBootstrap|LoadoutPanel|loadoutCodec|loadoutIds/
 
@@ -66,8 +67,9 @@ export default defineConfig({
       },
       workbox: {
         // `.wasm` is deliberately not precached: only Full-mode sessions ever
-        // fetch the visual core, so precaching would download it for lite and
-        // balanced visitors too. The runtime rule below caches it on first use.
+        // fetch the visual core, and only Orbital Ops (with a TLE orbit in the
+        // catalog) fetches the orbit core, so precaching would download both for
+        // everyone. The runtime rule below caches each on first use.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,avif,woff2,json}'],
         // The /p/<slug>/ share pages are standalone documents for crawlers and link
         // previews, not part of the app shell: keep them out of the precache so
@@ -79,15 +81,17 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/p\//],
         runtimeCaching: [
           {
-            // The visual core, fetched by the visuals worker in Full mode.
-            // Hashed filename, so cache-first is safe; keeps Full mode on the
-            // WASM path offline instead of falling back to the JS engines.
+            // The WASM cores: the visual core (visuals worker, Full mode) and
+            // the SGP4 orbit core (Orbital Ops). Hashed filenames, so
+            // cache-first is safe; keeps both on the WASM path offline instead
+            // of falling back to the JS engines / Keplerian model. The cache
+            // name predates the orbit core; renaming it would orphan the old one.
             urlPattern: /\/assets\/.+\.wasm$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'visual-core-wasm',
               expiration: {
-                maxEntries: 4,
+                maxEntries: 6,
               },
               cacheableResponse: {
                 statuses: [200],

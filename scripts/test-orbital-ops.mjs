@@ -1,17 +1,25 @@
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { orbitValidationError, splitTle, tleChecksum } from '../src/lib/validateOrbit.ts';
 import { validateCatalog } from '../vite-plugins/catalog/validate.ts';
 import {
+  MIXED_MODEL_NOTE,
+  MODEL_DISCLAIMER,
+  SGP4_NOTE,
   findTrack,
   formatApproxClock,
   formatApproxCountdown,
+  formatDurationMinutes,
   formatHorizonReport,
+  formatPassClock,
+  formatPassCountdown,
   formatPassesReport,
   groundTrack,
   lookAngleRows,
+  modelNote,
+  needsOrbitCore,
   orbitToPropagator,
   predictTrackPasses,
   projectsToTracks,
@@ -19,6 +27,8 @@ import {
   splitAtAntimeridian,
   trackFootprint,
 } from '../src/lib/orbitalOps.ts';
+import { instantiateOrbitCore } from '../src/lib/orbitCore/loadOrbitCore.ts';
+import { ensureOrbitCore, resetOrbitCoreForTests } from '../src/lib/orbitCore/orbitCoreStore.ts';
 import { PRESET_STATIONS, stationFrame } from '../src/ground/GroundStation.ts';
 import { DEG2RAD, magnitude } from '../src/ground/geodesy.ts';
 import { keplerianPropagator } from '../src/ground/propagator.ts';
@@ -294,7 +304,116 @@ describe('approximate time formatting', () => {
   });
 });
 
+describe('SGP4 tracks (WASM orbit core)', () => {
+  const coreReady = instantiateOrbitCore(readFileSync(new URL('../src/lib/orbitCore/orbit-core.wasm', import.meta.url)));
+  const frame = stationFrame(greenwich);
+  const mixed = [
+    project({ id: 2, title: 'Elements', orbit: { elements: ELEMENTS } }),
+    project({ id: 3, title: 'Teeline', orbit: { tle: ISS_TLE } }),
+  ];
+
+  it('puts TLE orbits on SGP4 once the core is passed in; elements stay Keplerian', async () => {
+    const core = await coreReady;
+    assert.deepEqual(projectsToTracks(mixed).map((t) => t.model), ['keplerian', 'keplerian']);
+    const tracks = projectsToTracks(mixed, core);
+    assert.deepEqual(tracks.map((t) => [t.projectId, t.source, t.model]), [[2, 'elements', 'keplerian'], [3, 'tle', 'sgp4']]);
+    assert.equal(tracks[1].tleEpochMs, core.satellite(...ISS_TLE.split('\n').slice(1)).epochMs);
+    assert.equal(tracks[0].tleEpochMs, null);
+    assert.equal(tracks[1].propagator.id, '3');
+    assert.equal(tracks[1].propagator.name, 'Teeline');
+    assert.ok(typeof tracks[1].propagator.propagateMany === 'function');
+  });
+
+  it('falls back to Keplerian for a TLE the core cannot read', async () => {
+    const core = await coreReady;
+    const rejecting = { ...core, satellite: () => null, propagator: () => null };
+    const [track] = projectsToTracks([mixed[1]], rejecting);
+    assert.equal(track.model, 'keplerian');
+    assert.ok(track.propagator.propagate(NOW));
+  });
+
+  it('needsOrbitCore only for catalogs with a usable TLE orbit', () => {
+    assert.equal(needsOrbitCore(catalog), true);
+    assert.equal(needsOrbitCore([mixed[0]]), false);
+    assert.equal(needsOrbitCore([project({ orbit: { tle: 'nope' } })]), false);
+  });
+
+  it('the catalog TLE propagates on SGP4 and its passes carry the model', async () => {
+    const core = await coreReady;
+    const tracks = projectsToTracks(catalog, core);
+    const tle = tracks.filter((t) => t.source === 'tle');
+    assert.ok(tle.length > 0);
+    for (const track of tracks) assert.equal(track.model, track.source === 'tle' ? 'sgp4' : 'keplerian');
+
+    const rows = predictTrackPasses(frame, tle, NOW, { maxRows: 5, maxPerTrack: 5 });
+    assert.ok(rows.length > 0);
+    for (const row of rows) assert.equal(row.model, 'sgp4');
+
+    // Same orbit, other model: the first passes should line up to within a
+    // few minutes (mean vs osculating elements), never a different pass.
+    const keplerRows = predictTrackPasses(frame, projectsToTracks(catalog).filter((t) => t.source === 'tle'), NOW, { maxRows: 1 });
+    assert.ok(Math.abs(rows[0].start - keplerRows[0].start) < 10 * 60000, `${rows[0].start.toISOString()} vs ${keplerRows[0].start.toISOString()}`);
+  });
+
+  it('ground tracks come from one batch call and match single propagation', async () => {
+    const core = await coreReady;
+    const [track] = projectsToTracks([mixed[1]], core);
+    const segments = groundTrack(track, NOW, 30, 60);
+    const flat = segments.flat();
+    assert.ok(flat.length >= 29);
+    const footprint = trackFootprint(frame, track, NOW + 10 * 60000);
+    const sample = flat[10];
+    assert.ok(Math.abs(sample.latitudeDeg - footprint.subSatellite.latitudeDeg) < 1e-9);
+    assert.ok(Math.abs(sample.longitudeDeg - footprint.subSatellite.longitudeDeg) < 1e-9);
+  });
+
+  it('SGP4 times are shown to the minute; Keplerian ones stay rounded and marked', () => {
+    const at = Date.parse('2026-10-19T14:33:40Z');
+    assert.equal(formatPassClock(at, 'sgp4', 'UTC'), '14:34');
+    assert.equal(formatPassClock(at, 'keplerian', 'UTC'), '≈14:35');
+    assert.equal(formatPassCountdown(NOW + 137 * 60000 + 20000, NOW, 'sgp4'), 'in 2h 17m');
+    assert.equal(formatPassCountdown(NOW + 7 * 60000, NOW, 'sgp4'), 'in 7m');
+    assert.equal(formatPassCountdown(NOW + 120 * 60000, NOW, 'sgp4'), 'in 2h');
+    assert.equal(formatPassCountdown(NOW + 20000, NOW, 'sgp4'), 'in <1m');
+    assert.equal(formatPassCountdown(NOW - 1, NOW, 'sgp4'), 'now');
+    assert.equal(formatPassCountdown(NOW + 137 * 60000, NOW, 'keplerian'), 'in ≈2h 15m');
+    assert.equal(formatDurationMinutes(400, 'sgp4'), '7 min');
+    assert.equal(formatDurationMinutes(400), '~7 min');
+  });
+
+  it('modelNote picks the footnote for the tracks in view, with the TLE age', () => {
+    const day = 86400000;
+    assert.equal(modelNote([], NOW), MODEL_DISCLAIMER);
+    assert.equal(modelNote([{ model: 'keplerian', tleEpochMs: null }], NOW), MODEL_DISCLAIMER);
+    assert.equal(modelNote([{ model: 'sgp4', tleEpochMs: NOW - 3 * day }, { model: 'sgp4', tleEpochMs: NOW - 12.5 * day }], NOW), `${SGP4_NOTE} · TLE 12 d old`);
+    assert.equal(modelNote([{ model: 'sgp4', tleEpochMs: NOW - day }, { model: 'keplerian', tleEpochMs: null }], NOW), MIXED_MODEL_NOTE);
+  });
+
+  it('pass reports mark only the Keplerian rows approximate', async () => {
+    const core = await coreReady;
+    const tracks = projectsToTracks(mixed, core);
+    const rows = predictTrackPasses(frame, tracks, NOW, { maxRows: 8 });
+    const report = formatPassesReport(greenwich, rows, NOW, { timeZone: 'UTC' });
+    const lines = report.split('\n');
+    for (const row of rows) {
+      const line = lines.find((text) => text.startsWith(row.title.toUpperCase()) && text.includes(formatPassClock(row.start, row.model, 'UTC')));
+      assert.ok(line, `${row.title} row present`);
+      assert.equal(line.includes('≈'), row.model === 'keplerian', line);
+    }
+    assert.equal(lines.at(-1), rows.some((r) => r.model === 'keplerian') && rows.some((r) => r.model === 'sgp4') ? MIXED_MODEL_NOTE : lines.at(-1));
+    assert.equal(formatPassesReport(greenwich, [], NOW, { note: 'custom' }).split('\n').at(-1), 'custom');
+  });
+});
+
 describe('orbital terminal commands', () => {
+  // The app fetches the core over HTTP; under Node, hand the store the
+  // committed binary so the commands run exactly as they would in a browser.
+  before(async () => {
+    resetOrbitCoreForTests();
+    await ensureOrbitCore(() => instantiateOrbitCore(readFileSync(new URL('../src/lib/orbitCore/orbit-core.wasm', import.meta.url))));
+  });
+  after(() => resetOrbitCoreForTests());
+
   function makeContext(overrides = {}) {
     const calls = [];
     const outputs = [];
@@ -349,6 +468,14 @@ describe('orbital terminal commands', () => {
     assert.equal(ctx.outputs[0].type, 'warning');
     assert.match(ctx.outputs[0].text, /station unchanged \(Greenwich, UK\)/);
     assert.deepEqual(ctx.calls, []);
+  });
+
+  it('passes uses SGP4 for the catalog TLE once the core is available', async () => {
+    const { ctx } = run('passes project m');
+    await settle();
+    assert.match(ctx.outputs[0].text, /PASS TABLE · GREENWICH/);
+    assert.match(ctx.outputs[0].text, /SGP4 model \(WGS-72\).*TLE \d+ d old/);
+    assert.doesNotMatch(ctx.outputs[0].text, /≈/);
   });
 
   it('passes and horizon report asynchronously after lazy-loading', async () => {

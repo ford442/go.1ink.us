@@ -1,9 +1,17 @@
-# clangd config for the only C++ in this repo: packages/visual-core.
+# clangd config for the only C++ in this repo: packages/visual-core and
+# packages/orbit-core, each with its own CMake build.
 #
 # The JS/TS app has no compile_commands.json and must not get one (clangd
-# would fight Vite over src/). This points clangd at the database CMake
-# generates for the C++ package, which is gitignored. Generate it with
+# would fight Vite over src/). Each block points clangd at the database CMake
+# generates for one package, which is gitignored. Generate them with
 # `npm run build:wasm` (Emscripten), or without Emscripten via the native,
-# IDE-only configure: `cmake -S packages/visual-core -B packages/visual-core/build`.
+# IDE-only configure: `cmake -S packages/<name> -B packages/<name>/build`.
+If:
+  PathMatch: packages/orbit-core/.*
+CompileFlags:
+  CompilationDatabase: packages/orbit-core/build
+---
+If:
+  PathMatch: packages/visual-core/.*
 CompileFlags:
   CompilationDatabase: packages/visual-core/build

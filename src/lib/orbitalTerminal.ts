@@ -9,9 +9,13 @@ import {
   formatHorizonReport,
   formatPassesReport,
   lookAngleRows,
+  modelNote,
+  needsOrbitCore,
   predictTrackPasses,
   projectsToTracks,
+  type OrbitalTrack,
 } from './orbitalOps';
+import { orbitCoreWithin } from './orbitCore/orbitCoreStore';
 import type { CommandContext, TerminalResult } from './commandTypes';
 
 export function findPresetStation(query: string): GroundStation | null {
@@ -67,10 +71,21 @@ export async function runStation(ctx: CommandContext, args: string[]): Promise<T
   return { type: 'success', text: `> STATION SET\n${describeStation(preset)}` };
 }
 
+/**
+ * How long a command waits for the SGP4 core before answering with the
+ * Keplerian model instead (the load carries on for the next command).
+ */
+const ORBIT_CORE_WAIT_MS = 4000;
+
+async function catalogTracks(): Promise<OrbitalTrack[]> {
+  const core = needsOrbitCore(projectData) ? await orbitCoreWithin(ORBIT_CORE_WAIT_MS) : null;
+  return projectsToTracks(projectData, core);
+}
+
 export async function runPasses(ctx: CommandContext, args: string[]): Promise<TerminalResult> {
   const station = ctx.groundStation;
   const query = args.join(' ');
-  const tracks = projectsToTracks(projectData);
+  const tracks = await catalogTracks();
   let selected = tracks;
   if (query) {
     const track = findTrack(tracks, query);
@@ -85,11 +100,11 @@ export async function runPasses(ctx: CommandContext, args: string[]): Promise<Te
     maxRows: query ? 5 : 8,
     maxPerTrack: query ? 5 : 3,
   });
-  return { type: 'system', text: formatPassesReport(station, rows, now) };
+  return { type: 'system', text: formatPassesReport(station, rows, now, { note: modelNote(selected, now) }) };
 }
 
 export async function runHorizon(ctx: CommandContext): Promise<TerminalResult> {
   const station = ctx.groundStation;
-  const rows = lookAngleRows(stationFrame(station), projectsToTracks(projectData), Date.now());
+  const rows = lookAngleRows(stationFrame(station), await catalogTracks(), Date.now());
   return { type: 'system', text: formatHorizonReport(station, rows) };
 }

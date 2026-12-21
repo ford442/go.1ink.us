@@ -19,9 +19,10 @@ __pycache__/
 /playwright-report/
 /blob-report/
 
-# C++ visual core (packages/visual-core): CMake build tree, the
-# compile_commands.json clangd reads from it, and clangd's index. The
-# prebuilt src/lib/visuals/wasm/visual-core.wasm *is* committed.
+# C++ packages (packages/visual-core, packages/orbit-core): CMake build trees,
+# the compile_commands.json clangd reads from them, and clangd's index. The
+# prebuilt src/lib/visuals/wasm/visual-core.wasm and
+# src/lib/orbitCore/orbit-core.wasm *are* committed.
 packages/*/build/
 packages/*/compile_commands.json
 .cache/clangd/

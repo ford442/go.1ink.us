@@ -34,7 +34,7 @@ export default function OrbitalOpsPanel({ isOpen, onClose }: OrbitalOpsPanelProp
 
   // Lite mode only shows the pass table, which is minute-granular anyway.
   const now = useOrbitalClock(isLite ? 30000 : 1000);
-  const { tracks, passes, looks } = useOrbitalSnapshot(frame, now);
+  const { tracks, passes, looks, note } = useOrbitalSnapshot(frame, now);
   const [selectedId, setSelectedId] = useState<number | null>(() => tracks[0]?.projectId ?? null);
   const selectedTrack = tracks.find((track) => track.projectId === selectedId) ?? tracks[0] ?? null;
   const accentById = useMemo(() => new Map(tracks.map((track) => [track.projectId, track.accent])), [tracks]);
@@ -182,7 +182,7 @@ export default function OrbitalOpsPanel({ isOpen, onClose }: OrbitalOpsPanelProp
 
               <section>
                 <h3 className="text-[10px] font-mono tracking-widest text-accent-400/80 uppercase mb-2">Next Passes · 24h</h3>
-                <PassTable rows={passes} now={now} stationName={station.name} onSelectProject={openProject} />
+                <PassTable rows={passes} now={now} stationName={station.name} note={note} onSelectProject={openProject} />
               </section>
             </>
           )}

@@ -67,14 +67,17 @@ src/
   ground/       # Dependency-free orbital-visibility math (geodesy, ground station, TLE, passes) — not yet wired into the UI
 packages/
   visual-core/  # Optional C++ (Emscripten) simulation core for the ambient visuals; prebuilt .wasm is committed
+  orbit-core/   # C++ (Emscripten) SGP4/SDP4 propagator for Orbital Ops; prebuilt .wasm is committed
   data/         # projects.json catalog, project.schema.json (the schema), generated project.types.ts
   styles/       # Tailwind entry point + theme CSS variables
 ```
 
 In Full performance mode the particle network, starfield and matrix rain run on a C++ core compiled to
-WebAssembly inside the visuals worker (falling back to the TypeScript engines if it can't load). The JS app
-has no `compile_commands.json`; the C++ package does. Changing it needs the Emscripten SDK and
-`npm run build:wasm`. `npm run build` never does, because it uses the committed prebuilt `.wasm`.
+WebAssembly inside the visuals worker (falling back to the TypeScript engines if it can't load). Orbital Ops
+propagates TLE orbits with SGP4 from a second C++ core (`packages/orbit-core`, verified against the published
+Vallado et al. test set), fetched only when Orbital Ops runs. The JS app has no `compile_commands.json`; the
+C++ packages do. Changing them needs the Emscripten SDK and `npm run build:wasm`. `npm run build` never
+does, because it uses the committed prebuilt `.wasm` files.
 
 See `AGENTS.md` for the full architecture deep dive (context domains, hook composition, Card layout variants, etc.).
 
